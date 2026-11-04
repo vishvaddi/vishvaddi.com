@@ -66,6 +66,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 for (const [name, width, height] of viewports) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: name === 'phone' || name === 'landscape', isMobile: name === 'phone' || name === 'landscape' })
   const page = await context.newPage()
+  if (builtSite) await context.route('**/api/metric', route => route.fulfill({ status: 204 }))
   const errors = []
   page.on('pageerror', (error) => errors.push(String(error)))
   page.on('console', (message) => { if (message.type() === 'error' && !/sw\.js|cloudflareinsights|ERR_FAILED|504|bad HTTP response|Outdated Optimize Dep/.test(message.text())) errors.push(message.text()) })

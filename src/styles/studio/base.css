@@ -194,3 +194,11 @@
 
 .wa-win :focus-visible { outline: 2px solid var(--wa-accent); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .wa-win * { animation: none !important; transition: none !important; } }
+.wa-midi-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.wa-midi-controls select { max-width: 180px; min-width: 0; }
+.wa-midi-settings summary { cursor: pointer; padding: 8px; }
+.wa-midi-status { font: var(--wa-fs-sm)/1.4 var(--wa-font); color: var(--wa-muted); }
+.wa-midi-settings[open] { display: flex; flex-wrap: wrap; gap: 6px; }
+@media (pointer: coarse) {
+  .wa-midi-controls button, .wa-midi-controls select, .wa-midi-settings summary { min-height: 44px; }
+}

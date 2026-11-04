@@ -31,6 +31,7 @@ export function bindKeyboard(deps: KeyboardDeps): void {
   window.addEventListener("keydown", (ev) => {
     const active = document.activeElement;
     if (active instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)) return;
+    if (ev.defaultPrevented) return;
     if (ev.code === "Space" && !ev.repeat) { ev.preventDefault(); (playhead.playing ? deps.stopBtn : deps.playBtn).click(); return; }
     if ((ev.ctrlKey || ev.metaKey) && !ev.altKey) {
       const key = ev.key.toLowerCase();
@@ -89,6 +90,10 @@ export function bindKeyboard(deps: KeyboardDeps): void {
     // Same route as the on-screen keys and MIDI in, so chord/scale lock applies to typing too.
     downMap.set(key, n); ensureNodes(); deps.synth.playPerformance(n, vsynthPatch, 105); highlightKey(deps.synth.synthKeys, n0, true);
     deps.synth.recordSynthOn(n);
+  });
+  window.addEventListener("blur", () => {
+    downMap.forEach((note, key) => { deps.synth.releasePerformance(note); deps.synth.recordSynthOff(note); highlightKey(deps.synth.synthKeys, keyMap[key], false); });
+    downMap.clear(); deps.padButtons.forEach(button => button.classList.remove("down"));
   });
   window.addEventListener("keyup", (ev) => {
     const localPad = padKeyMap[ev.key.toLowerCase()];

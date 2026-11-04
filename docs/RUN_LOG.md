@@ -905,3 +905,12 @@ The auth page used `Referrer-Policy: no-referrer`, which makes Chromium send `Or
 - Deployed on Vish's word from `774aed0`; live checks: /sitemap 200, /prepping/fitness → 301 /prepping/health, Everything directory + All + search field on /, groups Estimate/Project/Site on /site, tv.js 13 channels.
 - 02/10 deploy: `npx wrangler deploy` uploaded and switched traffic (live nav and hub verified), then npx failed cleaning up its cache (EPERM on wrangler-dist) and re-fetching the package (ECONNRESET), so no Version ID was printed and `wrangler deployments list` now refuses to run without a network fetch. wrangler is not a devDependency; pinning it (`npm i -D wrangler`) would make deploys independent of the npx cache. Not done without Vish's word.
 - 03/10: wrangler 4.147 pinned as a devDependency (`npm i -D wrangler@4`) and `npm run deploy` added; `wrangler deployments list` now runs locally and shows the 02/10 deploy did land as version `a53ff450` (2026-10-02T12:08Z), so the npm errors were only npx's cache refresh after the upload.
+
+
+## 2026-11-04 ? Studio audit completion
+
+- Continued the 01/11 audit on an isolated branch from the deployed Combinator baseline; preserved the unrelated main-checkout brief.
+- Added a shared MIDI input router and device lifecycle/recording tests. Fixed transport Record always arming Pads, missing note velocity, stuck/scheduled voices, discarded held-note recordings, hidden autosave errors, metronome in exports and missing audio stems.
+- Mobile review reduced MIDI controls to a connection button plus settings disclosure. All five responsive sizes pass. Full release gate exited 0; generated audio was decoded/inspected, not merely downloaded.
+- Initial test failures found an actual Record routing defect, a MIDI-status selector collision, and a test requiring the existing owner marker before its first Pro action. Fixed and reran the complete final gate.
+- Dependency audit: eight pre-existing advisories (six high); no package changes. Real Android hardware and live post-deploy acceptance remain pending. Deployment requires the user's explicit instruction.

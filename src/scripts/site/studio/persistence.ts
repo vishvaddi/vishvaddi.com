@@ -41,13 +41,14 @@ function writeNow(): void {
   try {
     localStorage.setItem("vv_studio_v2", JSON.stringify(projectState(false)));
     window.dispatchEvent(new CustomEvent("vv-studio-saved"));
-  } catch { /* ignore */ }
+  } catch { window.dispatchEvent(new CustomEvent("vv-studio-save-failed")); }
 }
 function flushPendingSave(): void {
   if (!saveTimer) return;
   window.clearTimeout(saveTimer); saveTimer = 0; writeNow();
 }
 export function saveAll(): void {
+  window.dispatchEvent(new CustomEvent("vv-studio-saving"));
   window.clearTimeout(saveTimer);
   saveTimer = window.setTimeout(() => { saveTimer = 0; writeNow(); }, 400);
 }

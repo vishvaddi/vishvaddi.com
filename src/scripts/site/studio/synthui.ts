@@ -1,3 +1,4 @@
+import { bindMidi } from "./midi";
 // Synth: VV-1 wavetable — patch editor (presets, randomize, simple mode,
 // scope), DOM piano roll, on-screen keys, key recording. Extracted verbatim
 // from index.ts (Phase 0 split). Playhead state reads from ctx.playhead
@@ -36,9 +37,10 @@ export interface SynthUI {
   recordSynthOn: (n: string) => void;
   recordSynthOff: (n: string) => void;
   /** one key → scale-locked chord/phrase; the QWERTY and MIDI paths share it with the on-screen keys */
-  playPerformance: (root: string, patch: VPatch, velocity: number) => void;
-  releasePerformance: (root: string) => void;
+  playPerformance: (root: string, patch: VPatch, velocity: number, id?: string) => void;
+  releasePerformance: (root: string, id?: string) => void;
   isSynthRec: () => boolean;
+  toggleRecording: () => void;
   setOctaveShift: (v: number) => void;
   getOctaveShift: () => number;
   waveRedraws: () => Array<() => void>;
@@ -125,21 +127,37 @@ export function buildSynth(): SynthUI {
     if (perf.inversion) notes = invertChord(notes, perf.inversion);
     return notes.map((midi, index) => midiToNote(midi + (index ? spread : 0)));
   };
-  const playPerformance = (root: string, patch: VPatch, velocity: number): void => {
+  const performanceHeld = new Map<string, number>();
+  const performanceScheduled = new Map<string, VoiceHandle[]>();
+  const playPerformance = (root: string, patch: VPatch, velocity: number, id = root): void => {
+    releasePerformance(root, id);
     const notes = performanceNotes(root), perf = perfSettings();
     if (perf.arp === "off") {
-      notes.forEach((note, index) => { const when = ac().currentTime + index * perf.spread * .025; liveKeys.noteOn(ac(), engine.synthGain!, patch, note, velocity, `${root}:perf:${index}`, when); playSampleLayers(note, when, velocity); });
+      performanceHeld.set(id, notes.length);
+      notes.forEach((note, index) => { const when = ac().currentTime + index * perf.spread * .025; liveKeys.noteOn(ac(), engine.synthGain!, patch, note, velocity, `${id}:perf:${index}`, when); playSampleLayers(note, when, velocity); });
       return;
     }
     const rate = stepDur() * ({ "1/4": 4, "1/8": 2, "1/16": 1 }[perf.rate]);
     let order = perf.arp === "down" ? [...notes].reverse() : perf.arp === "updown" ? [...notes, ...notes.slice(1, -1).reverse()] : [...notes];
     if (perf.arp === "waterfall") order = [...notes, ...notes.map((note) => midiToNote(noteToMidi(note) + 12))];
+    const scheduled: VoiceHandle[] = []; performanceScheduled.set(id, scheduled);
     for (let index = 0; index < 8; index++) {
       const note = perf.arp === "random" ? notes[Math.floor(Math.random() * notes.length)] : order[index % order.length];
-      const when = ac().currentTime + index * rate; playNote(ac(), engine.synthGain!, patch, note, velocity, when, rate * (perf.arp === "waterfall" ? 2.8 : .82)); playSampleLayers(note, when, velocity);
+      const when = ac().currentTime + index * rate; scheduled.push(playNote(ac(), engine.synthGain!, patch, note, velocity, when, rate * (perf.arp === "waterfall" ? 2.8 : .82))); playSampleLayers(note, when, velocity);
     }
   };
-  const releasePerformance = (root: string): void => performanceNotes(root).forEach((_, index) => liveKeys.noteOff(ac(), `${root}:perf:${index}`));
+  const releasePerformance = (root: string, id = root): void => {
+    for (let index = 0; index < (performanceHeld.get(id) ?? 0); index++) liveKeys.noteOff(ac(), `${id}:perf:${index}`);
+    performanceHeld.delete(id);
+    performanceScheduled.get(id)?.forEach(voice => voice.stop()); performanceScheduled.delete(id);
+  };
+  const stopPerformance = () => {
+    [...performanceHeld.keys(), ...performanceScheduled.keys()].forEach(id => releasePerformance(id));
+    liveKeys.panic();
+    [...heldRec.keys()].forEach(recordSynthOff);
+  };
+  window.addEventListener("vv-musical-stop", stopPerformance);
+  window.addEventListener("blur", stopPerformance);
   const audition = (note: string, vel = 105, lenSteps = 2): void => {
     ensureNodes(); playNote(ac(), engine.synthGain!, vsynthPatch, note, vel, ac().currentTime, stepDur() * lenSteps);
   };
@@ -684,7 +702,7 @@ export function buildSynth(): SynthUI {
   // snapped to the nearest step. Same target rule as pad recording.
   const keysRecBtn = btn("● Rec", "wa-toggle wa-btn-sm");
   let synthRec = false;
-  const heldRec = new Map<string, number>();   // note -> start step
+  const heldRec = new Map<string, { start: number; absolute: number; note: string; lane: string; scene: number; velocity: number }>();   // note -> start step
   function currentStepFloat(): number {
     if (!playhead.playing || playhead.lastHi < 0) return -1;
     return playhead.lastHi + Math.min(1, (performance.now() - playhead.lastStepStartedMs) / (patternStepDur(synthRecTarget()) * 1000));
@@ -698,31 +716,36 @@ export function buildSynth(): SynthUI {
   /** Armed by the ACCENT / SLIDE keys beside HOLD; ORed with click modifiers. */
   const armedMods: KeyMods = { accent: false, slide: false };
   const recMods = new Map<string, KeyMods>();
-  function recordSynthOn(note: string, mods?: KeyMods): void {
-    if (mods?.accent || mods?.slide) recMods.set(note, mods); else recMods.delete(note);
+  function recordSynthOn(note: string, mods?: KeyMods, velocity = 100, id = note): void {
+    if (mods?.accent || mods?.slide) recMods.set(id, mods); else recMods.delete(id);
     if (!synthRec || !playhead.playing) return;
     const pos = currentStepFloat(); if (pos < 0) return;
-    heldRec.set(note, pos % patternLengths[synthRecTarget()]);
+    heldRec.set(id, { start: pos % patternLengths[synthRecTarget()], absolute: playhead.absStep, note, lane: activeSynth.lane, scene: synthRecTarget(), velocity });
   }
-  function recordSynthOff(note: string): void {
-    const start = heldRec.get(note); if (start === undefined) return;
-    heldRec.delete(note);
-    if (!synthRec || !playhead.playing) return;
-    const pos = currentStepFloat(); if (pos < 0) return;
-    const patternLength = patternLengths[synthRecTarget()];
-    let len = pos % patternLength - start;
-    if (len <= 0) len += patternLength;
-    len = Math.max(0.25, Math.min(patternLength - start, len));
-    const target = synthRecTarget();
-    const mods = recMods.get(note); recMods.delete(note);
-    synthLaneNotes[activeSynth.lane][target].push({
-      note, step: start, len, vel: mods?.accent ? 122 : 100,
-      accent: !!mods?.accent, slide: !!mods?.slide,
-    });
+  function recordSynthOff(id: string): void {
+    const held = heldRec.get(id); if (!held) return;
+    heldRec.delete(id);
+    let { start } = held;
+    const { note, lane, scene: target, velocity } = held;
+    const patternLength = patternLengths[target];
+    const pos = currentStepFloat();
+    let len = pos < 0 ? .25 : pos % patternLength - start;
+    if (playhead.absStep - held.absolute >= patternLength) len = patternLength - start;
+    else if (len <= 0) len += patternLength;
+    len = Math.max(.25, Math.min(patternLength - start, len));
+    if (transport.quantizeGrid) {
+      const grid = patternLength / transport.quantizeGrid;
+      start = Math.max(0, Math.min(patternLength - grid, Math.round(start / grid) * grid));
+      len = Math.max(grid, Math.min(patternLength - start, Math.round(len / grid) * grid));
+    }
+    const mods = recMods.get(id); recMods.delete(id);
+    if (!synthLaneNotes[lane]?.[target]) return;
+    synthLaneNotes[lane][target].push({ note, step: start, len, vel: mods?.accent ? 122 : velocity, accent: !!mods?.accent, slide: !!mods?.slide });
     if (target === clip.sel) paintRoll();
     saveAll();
   }
   keysRecBtn.addEventListener("click", () => {
+    if (synthRec) [...heldRec.keys()].forEach(recordSynthOff);
     synthRec = !synthRec;
     if (synthRec) ctx.checkpoint();
     keysRecBtn.classList.toggle("active", synthRec);
@@ -738,19 +761,18 @@ export function buildSynth(): SynthUI {
   });
   const midiBtn = btn("MIDI", "wa-toggle wa-btn-sm");
   help(midiBtn, "Connect every available Web MIDI input to the active synth lane.");
-  midiBtn.addEventListener("click", async () => {
-    const nav = navigator as Navigator & { requestMIDIAccess?: () => Promise<{ inputs: Map<unknown, { onmidimessage: ((event: { data: Uint8Array }) => void) | null }> }> };
-    if (!nav.requestMIDIAccess) { midiBtn.textContent = "MIDI unavailable"; return; }
-    try {
-      const access = await nav.requestMIDIAccess();
-      access.inputs.forEach((input) => { input.onmidimessage = (event) => {
-        if (!event.data) return;
-        const [status, midi, velocity] = event.data, command = status & 0xf0, note = midiToNote(midi);
-        if (command === 0x90 && velocity > 0) { ensureNodes(); playPerformance(note, vsynthPatch, velocity); recordSynthOn(note); }
-        else if (command === 0x80 || (command === 0x90 && velocity === 0)) { releasePerformance(note); recordSynthOff(note); }
-      }; });
-      midiBtn.classList.add("active"); midiBtn.textContent = `MIDI ${access.inputs.size}`;
-    } catch { midiBtn.textContent = "MIDI blocked"; }
+  const midiControls = bindMidi(midiBtn, {
+    on(midi, velocity, id) {
+      ensureNodes();
+      const note = midiToNote(midi);
+      playPerformance(note, vsynthPatch, velocity, id);
+      recordSynthOn(note, undefined, velocity, id);
+    },
+    off(midi, id) { releasePerformance(midiToNote(midi), id); recordSynthOff(id); },
+    bend(value, prefix) {
+      liveKeys.bend(value * 200, prefix);
+      performanceScheduled.forEach((voices, id) => { if (id.startsWith(prefix)) voices.forEach(voice => voice.bend?.(value * 200)); });
+    },
   });
   // Accent and slide had no visible affordance at all — shift-click and
   // alt-click were the only way in, and you had to hover a tooltip to learn
@@ -767,7 +789,7 @@ export function buildSynth(): SynthUI {
   const keysHeader = el("div", "wa-export");
   const keysHint = el("span", "wa-lbl wa-keys-hint", "KEYS · Z/Q · OCT −/+");
   help(keysHint, "Click the keyboard or use the Z and Q rows; minus and equals shift octave.");
-  keysHeader.append(keysHint, keysRecBtn, holdBtn, accentArm, slideArm, midiBtn, octaveLabel);
+  keysHeader.append(keysHint, keysRecBtn, holdBtn, accentArm, slideArm, midiControls, octaveLabel);
   // Roll, keys and the keys header live on the KEYS page — layout.ts houses
   // them; appending them here too would just steal them back at boot.
   // Scope + chord player live in the side column beside the XY field (G/H) —
@@ -853,6 +875,7 @@ export function buildSynth(): SynthUI {
     synthPanel, synthInspector, synthKeys, liveKeys, rollPlayheadBar, paintRoll, renderPatchEditor,
     recordSynthOn, recordSynthOff, playPerformance, releasePerformance,
     isSynthRec: () => synthRec,
+    toggleRecording: () => keysRecBtn.click(),
     setOctaveShift, getOctaveShift: () => octaveShift,
     waveRedraws: () => waveRedraws,
     presetRow, pianoRoll, keysHeader,

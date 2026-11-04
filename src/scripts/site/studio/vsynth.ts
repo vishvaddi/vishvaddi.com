@@ -352,7 +352,7 @@ function scheduleAdsr(param: AudioParam, env: EnvPatch, peak: number, when: numb
 }
 
 // ─── Voice ───────────────────────────────────────────────────────────────────
-export interface VoiceHandle { release(atTime: number): void; stop(): void; }
+export interface VoiceHandle { release(atTime: number): void; stop(): void; bend?(cents: number): void; }
 
 // Builds one note's full graph. `dur` null = held (live keys) — call release().
 // Glide memory — the last played MIDI note, so portamento knows where to slide from.
@@ -532,9 +532,10 @@ export function playNote(
   }
 
   started.forEach((node) => node.start(when));
-  let stopped = false;
+  let stopAt = Infinity;
+  const baseDetunes = detuneTargets.map(param => param.value);
   const stopAll = (t: number) => {
-    if (stopped) return; stopped = true;
+    if (t >= stopAt) return; stopAt = t;
     stopNodes.forEach((node) => { try { node.stop(t); } catch { /* already stopped */ } });
   };
   if (releaseAt !== null) {
@@ -542,9 +543,12 @@ export function playNote(
     stopAll(Math.max(releaseAt + patch.env1.r + 0.15, stopTime === Infinity ? 0 : stopTime));
   }
   return {
+    bend(cents: number): void {
+      detuneTargets.forEach((param, index) => param.setTargetAtTime(baseDetunes[index] + cents, ctx.currentTime, .005));
+    },
     release(atTime: number): void {
       if (releaseAt !== null) return; // sequenced notes already scheduled
-      amp.gain.cancelScheduledValues(atTime);
+      amp.gain.cancelAndHoldAtTime(atTime);
       amp.gain.setTargetAtTime(0.0001, atTime, Math.max(0.005, patch.env1.r / 4));
       stopAll(atTime + patch.env1.r + 0.2);
     },
@@ -564,6 +568,9 @@ export class LiveVoices {
     v.release(ctx.currentTime); this.held.delete(id);
   }
   panic(): void { this.held.forEach((v) => v.stop()); this.held.clear(); }
+  bend(cents: number, prefix = ""): void {
+    this.held.forEach((voice, id) => { if (id.startsWith(prefix)) voice.bend?.(cents); });
+  }
   /** graceful all-notes-off (SILENCE): release envelopes rather than cutting */
   releaseAll(ctx: AudioContext): void {
     this.held.forEach((v) => v.release(ctx.currentTime));

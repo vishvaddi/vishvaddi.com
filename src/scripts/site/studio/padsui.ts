@@ -1,3 +1,4 @@
+import { bindMidi } from "./midi";
 // MPC performance deck + pad event lane — extracted verbatim from index.ts
 // (Phase 0 split). Playhead state comes from ctx; the offline renderBuffer is
 // injected because render.ts builds it during init.
@@ -294,27 +295,16 @@ export function buildPads(deps: { renderBuffer: (mode: "pattern" | "song") => Pr
       }
     }
   }
-  midiBtn.addEventListener("click", async () => {
-    const nav = navigator as Navigator & {
-      requestMIDIAccess?: () => Promise<{ inputs: Map<unknown, { onmidimessage: ((event: { data: Uint8Array }) => void) | null }> }>;
-    };
-    if (!nav.requestMIDIAccess) { performanceStatus.textContent = "Web MIDI is not supported"; return; }
-    try {
-      const access = await nav.requestMIDIAccess();
-      access.inputs.forEach((input) => {
-        input.onmidimessage = (event) => {
-          if (!event.data) return;
-          const [status, note, velocity] = event.data, command = status & 0xf0;
-          if (command !== 0x90 || velocity === 0) return;
-          const localPad = ((note - 36) % PAD_BANK_SIZE + PAD_BANK_SIZE) % PAD_BANK_SIZE;
-          triggerPerformancePad(localPad, velocity);
-          padButtons[localPad].classList.add("down");
-          setTimeout(() => padButtons[localPad].classList.remove("down"), 90);
-        };
-      });
-      midiBtn.classList.add("active"); performanceStatus.textContent = `${access.inputs.size} MIDI input${access.inputs.size === 1 ? "" : "s"} connected`;
-    } catch { performanceStatus.textContent = "MIDI access was not granted"; }
+  const midiControls = bindMidi(midiBtn, {
+    on(note, velocity) {
+      const localPad = ((note - 36) % PAD_BANK_SIZE + PAD_BANK_SIZE) % PAD_BANK_SIZE;
+      triggerPerformancePad(localPad, velocity);
+      padButtons[localPad].classList.add("down");
+      setTimeout(() => padButtons[localPad].classList.remove("down"), 90);
+    },
+    off() {},
   });
+  mpcToolbar.append(midiControls);
   for (let localPad = 0; localPad < PAD_BANK_SIZE; localPad++) {
     const pad = el("button", "wa-mpc-pad") as HTMLButtonElement; pad.type = "button";
     // MPC orientation: pad 1 sits BOTTOM-left and numbers run right then up —

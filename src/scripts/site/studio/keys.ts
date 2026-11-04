@@ -78,6 +78,12 @@ function bindKey(key: HTMLElement, note: string, noteOn: NoteFn, noteOff: NoteFn
   });
   key.addEventListener("touchstart", on, { passive: false });
   key.addEventListener("touchend", (e) => { e.preventDefault(); off(); });
+  key.addEventListener("touchcancel", off);
+  window.addEventListener("blur", () => { latched.delete(note); release(); key.classList.remove("held"); });
+  key.addEventListener("keydown", (e) => {
+    if ((e.key === " " || e.key === "Enter") && !e.repeat) on(e);
+  });
+  key.addEventListener("keyup", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); off(); } });
 }
 
 export function highlightKey(host: HTMLElement, note: string, on: boolean): void {

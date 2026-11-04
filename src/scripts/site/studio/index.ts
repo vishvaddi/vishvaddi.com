@@ -142,8 +142,14 @@ export async function initStudio(): Promise<void> {
   const lcdState = el("span", "wa-lcd-seg", "■ STOP");
   const lcdMode = el("span", "wa-lcd-seg wa-lcd-mode", "");
   const saveState = el("span", "wa-save-state", "SAVED");
+  saveState.setAttribute("role", "status");
+  window.addEventListener("vv-studio-saving", () => { saveState.textContent = "SAVING"; });
+  window.addEventListener("vv-studio-save-failed", () => {
+    saveState.textContent = "SAVE FAILED — export project";
+    saveState.title = "Browser storage is full or unavailable. Save / export → export a project file to keep your work.";
+  });
   window.addEventListener("vv-studio-saved", () => {
-    saveState.textContent = "SAVED"; saveState.classList.add("flash");
+    saveState.textContent = "SAVED"; saveState.title = ""; saveState.classList.add("flash");
     setTimeout(() => saveState.classList.remove("flash"), 450);
   });
   lcd.append(lcdBpm, position, lcdState, lcdMode, saveState);
@@ -263,10 +269,14 @@ export async function initStudio(): Promise<void> {
 
   // ── MPC performance ── (padsui.ts — Phase 0 split)
   const { mpcPanel, padSeqPanel, padButtons, paintMpcPads, paintEventLane, triggerPerformancePad, padGrid, eventLane, selectedPadLabel, selectedSampleEditor, loadSelectedSample, recordBtn: padRecordBtn } = buildPads({ renderBuffer });
-  recBtn.addEventListener("click", () => padRecordBtn.click());
-  const paintRecBtn = (): void => { recBtn.classList.toggle("active", mpc.recording); recBtn.setAttribute("aria-pressed", String(mpc.recording)); };
+  recBtn.addEventListener("click", () => {
+    if (layout.getActiveMode() === "synth") synth.toggleRecording(); else padRecordBtn.click();
+  });
+  const paintRecBtn = (): void => {
+    const armed = mpc.recording || synth.isSynthRec();
+    recBtn.classList.toggle("active", armed); recBtn.setAttribute("aria-pressed", String(armed));
+  };
   padRecordBtn.addEventListener("click", () => queueMicrotask(paintRecBtn));
-  paintRecBtn();
 
   // ── Chop / sample capture ── (chopui.ts — Phase 0 split)
   const { chop, waveform, loadBreak } = buildChop({ paintMpcPads, paintEventLane });
@@ -281,6 +291,7 @@ export async function initStudio(): Promise<void> {
   synth.keysHeader.append(gridWrap);
   // Recording-target truth: armed recording always lands in the visible scene.
   function updateRecChip(): void {
+    paintRecBtn();
     const armed = mpc.recording || synth.isSynthRec();
     recChip.hidden = !armed;
     recChip.textContent = `REC → ${SCENE_LABELS[clip.sel]}`;

@@ -4,10 +4,10 @@
 import {
   PAD_BANK_SIZE, TRACKS, ARRANGE_TRACKS, clip, transport,
   allPats, allVels, synthLaneNotes, synthPatches, SYNTH_LANES, patternLengths, patternDivisions, laneLength, laneRate, padEvents, blockAt, songEndBar,
-  rackState, audible, mixState, audioTracks,
+  rackState, audible, mixState, audioTracks, fx,
 } from "./state";
 import type { ArrangeTrackId, TrackId } from "./state";
-import { ensureNodes, trackGain, playDrum, playPad, metroClick, buildMasterChain, buildTracks } from "./engine";
+import { ensureNodes, trackGain, playDrum, playPad, buildMasterChain, buildTracks } from "./engine";
 import * as engine from "./engine";
 import { playNote } from "./vsynth";
 import { projectState, applyProject, saveAll } from "./persistence";
@@ -68,7 +68,7 @@ export function buildProjectExport(projects: { blank: () => Record<string, unkno
     })));
     const barStarts: number[] = []; let renderDuration = 0;
     barDurations.forEach((duration) => { barStarts.push(renderDuration); renderDuration += duration; });
-    const dur = renderDuration + 2.2;
+    const dur = renderDuration + Math.max(2.2, fx.spaceSize ?? 2.2, ...SYNTH_LANES.map(lane => synthPatches[lane].env1.r + .2), engine.customIr?.duration ?? 0);
     const off = new OfflineAudioContext(2, Math.ceil(dur * sr), sr);
     // One builder for live and offline — drive, tape echo and space cannot
     // drift between what you hear and what you export.
@@ -134,12 +134,12 @@ export function buildProjectExport(projects: { blank: () => Record<string, unkno
           });
         });
       }
-      if (transport.metro) for (let b = 0; b < 4; b++) metroClick(off, om, barStarts[bar] + b * beat, b === 0);
+
     }
-    if (mode === "song" && !onlyTrack && audioTracks.length) {
+    if (mode === "song" && audioTracks.length) {
       const decode = new AudioContext();
       try {
-        for (const track of audioTracks) for (const item of track.clips) {
+        for (const track of audioTracks.filter(track => !onlyTrack || track.id === onlyTrack)) for (const item of track.clips) {
           try {
             const buffer = await decode.decodeAudioData(dataUrlToBytes(item.data));
             const source = off.createBufferSource(), gain = off.createGain(); source.buffer = buffer; gain.gain.value = item.gain; source.connect(gain).connect(om);
@@ -177,7 +177,7 @@ export function buildProjectExport(projects: { blank: () => Record<string, unkno
   async function doStemsExport(): Promise<void> {
     stemsBtn.setAttribute("disabled", "1"); expStatus.textContent = "Rendering stems…";
     try {
-      for (const track of TRACKS) download(`vishamp-${track}-${transport.bpm}bpm.wav`, encodeWav(await renderBuffer(renderSel.value as "pattern" | "song", track)));
+      for (const track of [...TRACKS, ...(renderSel.value === "song" ? audioTracks.map(track => track.id) : [])]) download(`vishamp-${track}-${transport.bpm}bpm.wav`, encodeWav(await renderBuffer(renderSel.value as "pattern" | "song", track)));
       expStatus.textContent = "Stems saved ✓";
     } catch { expStatus.textContent = "Stem export failed."; }
     finally { stemsBtn.removeAttribute("disabled"); }
@@ -188,6 +188,7 @@ export function buildProjectExport(projects: { blank: () => Record<string, unkno
   });
   const replaceProject = (state: Record<string, unknown>, label: string): void => {
     if (!window.confirm(`${label}? It replaces everything currently in the studio.`)) return;
+    window.dispatchEvent(new Event("vv-musical-stop"));
     ctx.checkpoint(); applyProject(JSON.parse(JSON.stringify(state)) as Record<string, unknown>);
     ctx.refreshVisibleState(); saveAll(); expStatus.textContent = `${label} loaded`;
   };
@@ -199,12 +200,19 @@ export function buildProjectExport(projects: { blank: () => Record<string, unkno
     if (!window.confirm("Open this project? It replaces everything currently in the studio — save first if you want to keep it.")) {
       projectInput.value = ""; return;
     }
+    const previous = JSON.parse(JSON.stringify(projectState())) as Record<string, unknown>;
+    let applying = false;
     try {
       const raw = await file.text();
       const parsed = JSON.parse(raw) as Record<string, unknown>;
       if (!parsed?.pats || !Array.isArray(parsed.pats)) throw new Error("Invalid project");
-      ctx.checkpoint(); applyProject(parsed); ctx.refreshVisibleState(); saveAll(); expStatus.textContent = "Project opened ✓";
-    } catch { expStatus.textContent = "Project file is invalid."; }
+      window.dispatchEvent(new Event("vv-musical-stop"));
+      ctx.checkpoint(); applying = true; applyProject(parsed); ctx.refreshVisibleState(); saveAll(); expStatus.textContent = "Project opened ✓";
+    } catch {
+      if (applying) { applyProject(previous); ctx.refreshVisibleState(); }
+      expStatus.textContent = "Project file is invalid. Your previous project is retained.";
+    }
+    finally { projectInput.value = ""; }
   });
 
   return { panel: exp, renderSel, renderBuffer };

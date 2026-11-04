@@ -1,5 +1,11 @@
 # Project State
 
+## 2026-11-04 ? Studio DAW audit and MIDI keyboard support (tested, awaiting deploy)
+
+Branch `feat/studio-daw-audit` repairs Studio MIDI routing, reconnects, sustain, pitch bend, velocity recording, record-target selection, held-note finalisation, scheduled-voice cancellation, export metronome leakage, missing audio stems and silent autosave failures. Mobile MIDI controls use progressive disclosure. Scope and remaining hardware checks: `docs/STUDIO_AUDIT_2026-11-01.md`.
+
+Validation: final `npm run release:check` exited 0, including 103 core Studio checks, 375 responsive checks across five sizes, six MIDI unit tests, nine MIDI/audio/recovery browser checks and Combinator/site regressions. Astro check: 0 errors, 0 warnings (existing hints). `npm audit --omit=dev` reports eight existing dependency advisories (six high); package files are unchanged. Physical Android/USB-MIDI acceptance remains unverified; no Android device was connected. No production deployment was requested.
+
 ## 2026-10-27 — Musical Combinator and Use Your Heart (DEPLOYED)
 
 Branch `feat/musical-combinator` adds a shared key/scale workspace to Studio and `/audio/chords/`: chord pads, inversions, voicings, arpeggiator, editable pattern insertion, piano/fretboard, circle of fifths and four performance macros. Existing saved songs remain available. The only factory template is **Use Your Heart — Interlude Study**, an editable 111.5 BPM instrumental approximation of the supplied SWV reference; no recording or vocals ship with it.

@@ -4,6 +4,7 @@
 import { STEPS, PAD_BANK_SIZE, TRACKS, ARRANGE_TRACKS, clip, transport, stepDur, patternStepDur, audible, mpc, rackState, allPats, allVels, synthLaneNotes, synthPatches, SYNTH_LANES, activeSynth, patternLengths, laneLength, laneRate, glitchLane, padEvents, blockAt, songPos, songLoop, songEndBar, audioTracks } from "./state";
 import { ac, ensureNodes, trackGain, playDrum, playPad, metroClick } from "./engine";
 import * as engine from "./engine";
+import type { VoiceHandle } from "./vsynth";
 import { playNote } from "./vsynth";
 import { ctx, playhead } from "./ctx";
 import { dataUrlToBytes } from "./helpers";
@@ -22,6 +23,14 @@ export interface PlaybackDeps {
 
 export function buildPlayback(deps: PlaybackDeps): void {
   let schedTimer = 0, nextTime = 0;
+  let generation = 0;
+  const voices: Array<{ handle: VoiceHandle; until: number }> = [];
+  const audioSources = new Set<AudioBufferSourceNode>();
+  window.addEventListener("vv-musical-stop", () => {
+    generation++;
+    voices.forEach(voice => voice.handle.stop()); voices.length = 0;
+    audioSources.forEach(source => { try { source.stop(); } catch {} }); audioSources.clear();
+  });
   const audioBuffers = new Map<string, AudioBuffer>();
   const hydrateAudio = async (): Promise<void> => {
     const context = ac();
@@ -41,6 +50,7 @@ export function buildPlayback(deps: PlaybackDeps): void {
       const offset = Math.max(0, item.offset + (bar - item.startBar) * secondsPerBar);
       if (offset >= buffer.duration) return;
       const source = ac().createBufferSource(), gain = ac().createGain(); source.buffer = buffer; gain.gain.value = item.gain; source.connect(gain).connect(engine.master!);
+      audioSources.add(source); source.onended = () => { audioSources.delete(source); source.disconnect(); gain.disconnect(); };
       if (offset < buffer.duration) source.start(when, offset, Math.min(secondsPerBar, buffer.duration - offset));
     }));
   };
@@ -170,11 +180,12 @@ export function buildPlayback(deps: PlaybackDeps): void {
         if (cutoff !== null) patch.filter.cutoff = 60 * Math.pow(16000 / 60, Math.max(0, Math.min(1, cutoff)));
         if (volume !== null) patch.volume = Math.max(0, Math.min(1, volume));
         const velocity = Math.min(127, n.accent ? Math.round(n.vel * 1.22) : n.vel);
-        playNote(a, engine.synthGain!, patch, n.note, velocity, when + (n.step - localStep) * patternStepDur(laneClip), patternStepDur(laneClip) * n.len * 0.98);
+        voices.push({ handle: playNote(a, engine.synthGain!, patch, n.note, velocity, when + (n.step - localStep) * patternStepDur(laneClip), patternStepDur(laneClip) * n.len * 0.98), until: when + patternStepDur(laneClip) * (n.len + 1) + patch.env1.r + 4 });
       });
     });
     if (transport.metro && s % 4 === 0) metroClick(a, engine.master!, baseWhen, s === 0);
-    window.setTimeout(() => { if (playhead.playing) highlight(s, arrangedBar, arrangedCycleLength); }, Math.max(0, (baseWhen - a.currentTime) * 1000));
+    const scheduledGeneration = generation;
+    window.setTimeout(() => { if (playhead.playing && generation === scheduledGeneration) highlight(s, arrangedBar, arrangedCycleLength); }, Math.max(0, (baseWhen - a.currentTime) * 1000));
   }
   function applyQueued(): boolean {
     let changed = false;
@@ -189,6 +200,8 @@ export function buildPlayback(deps: PlaybackDeps): void {
   }
   function scheduler(): void {
     const a = ac();
+    for (let i = voices.length - 1; i >= 0; i--) if (voices[i].until < a.currentTime) voices.splice(i, 1);
+    if (nextTime < a.currentTime - .25) nextTime = a.currentTime;
     while (nextTime < a.currentTime + 0.1) {
       scheduleStep(playhead.schStep, nextTime);
       const clockScene = TRACKS.map((track) => clip.play[track]).find((scene) => scene !== null) ?? clip.sel;
@@ -231,8 +244,8 @@ export function buildPlayback(deps: PlaybackDeps): void {
     }
     schedTimer = window.setInterval(scheduler, 25);
   });
-  deps.stopBtn.addEventListener("click", () => {
-    window.dispatchEvent(new Event('vv-musical-stop'));
+  deps.stopBtn.addEventListener("click", () => window.dispatchEvent(new Event("vv-musical-stop")));
+  window.addEventListener("vv-musical-stop", () => {
     playhead.playing = false; if (schedTimer) { clearInterval(schedTimer); schedTimer = 0; }
     if (playhead.lastHi >= 0) for (let r = 0; r < 8; r++) deps.cells[r][playhead.lastHi].classList.remove("play");
     deps.rollPlayheadBar.classList.remove("on");
