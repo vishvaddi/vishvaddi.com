@@ -914,3 +914,9 @@ The auth page used `Referrer-Policy: no-referrer`, which makes Chromium send `Or
 - Mobile review reduced MIDI controls to a connection button plus settings disclosure. All five responsive sizes pass. Full release gate exited 0; generated audio was decoded/inspected, not merely downloaded.
 - Initial test failures found an actual Record routing defect, a MIDI-status selector collision, and a test requiring the existing owner marker before its first Pro action. Fixed and reran the complete final gate.
 - Dependency audit: eight pre-existing advisories (six high); no package changes. Real Android hardware and live post-deploy acceptance remain pending. Deployment requires the user's explicit instruction.
+
+## 2026-12-23 — Audit, improvement plan and Release 0
+
+- Audited Site Tools, Studio and Prepping; plan in `docs/IMPROVEMENT_PLAN_2026-12-23.md`. Vish: safety first, offline for Site Tools + Prepping, removed Field tools stay removed, fixes + shared UX only, markup not margin, project off hold.
+- Release 0 built on `fix/release-0-safety`. All release-gate suites pass; the Studio stem check failed once under parallel load because the test stopped listening before the last download, fixed in the test.
+- `audio-tools-e2e` and `studio-daw-e2e` share port 4403, `kitchen-e2e` and `combinator-e2e` share 4417: do not run those pairs together.
