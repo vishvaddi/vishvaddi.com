@@ -22,10 +22,10 @@ const today = (): string => new Date().toISOString().slice(0, 10);
 // ── reference data ───────────────────────────────────────────────────────────
 const CONTACTS: [string, string][] = [
   ["000", "Police / Fire / Ambulance"],
-  ["112", "Emergency from mobile (any network)"],
+  ["112", "Same service as 000, from a mobile"],
   ["132500", "SES — flood & storm"],
   ["131126", "Poisons Information"],
-  ["1800641792", "Marine Rescue / Coast Guard"],
+  ["1800641792", "AMSA maritime search & rescue"],
 ];
 
 const BRADLEY14 = [
@@ -249,9 +249,9 @@ const HAZARDS = [
     warn: "PIB is for ALL Australian snakes. Delays absorption — antivenom cures it.",
     steps: [
       "Stay calm. Do NOT wash the bite — venom residue helps ID the snake.",
-      "Apply pressure immobilisation bandage (PIB) immediately starting at the bite site.",
-      "Bandage firmly from bite site toward the heart and over it — as firm as for a sprain.",
-      "Bandage the entire limb. Splint it. Keep patient completely still.",
+      "Put a broad, firm bandage over the bite site.",
+      "With a second bandage, wrap from the fingers or toes upward — as firm as for a sprain.",
+      "Cover as much of the limb as possible. Splint it. Keep patient completely still.",
       "Do NOT cut, suck, tourniquet, or apply ice.",
       "Call 000. Do not drive the patient yourself — wait for ambulance.",
       "Note the time of the bite. PIB stays on until antivenom is administered at hospital.",
@@ -446,27 +446,29 @@ const RECOVERY_STEPS = [
   "Deflate tyres to 20 PSI on soft ground (sand / mud) before mechanical recovery.",
   "Try self-recovery first: dig out wheels, place traction boards (MaxTrax) under drive wheels.",
   "If winching: identify anchor point — use a tree trunk protector if attaching to a tree.",
-  "Attach snatch strap or winch cable. Never stand in line with a tensioned strap or cable.",
+  "Attach straps and cables only to rated recovery points. Never use a tow ball, tow bar, tie-down point or tow hook: they can break off and kill.",
+  "Drape a damper or heavy blanket over the strap or cable.",
+  "Never stand in line with a tensioned strap or cable.",
   "Spotter directs — all bystanders move to the side, minimum 1.5× cable length away.",
   "Recover slowly and steadily. Stop if the vehicle shows signs of going deeper.",
   "Once free: reinflate tyres, check underneath for damage before driving on.",
 ];
 
 function buildVehicleRecovery(root: HTMLElement): void {
-  const recState = load<Record<number, boolean>>("vv_prep_recovery", {});
+  const recState = load<Record<number, boolean>>("vv_prep_recovery_v2", {});
   const sec = section("Vehicle recovery checklist");
   sec.append(blurb("Off-road recovery sequence. Check off as you go. Resets between incidents. Saved in this browser."));
   const cbs: HTMLInputElement[] = [];
   RECOVERY_STEPS.forEach((step, i) => {
     const row = mk("label", "saved-row"); row.style.cursor = "pointer";
     const cb = document.createElement("input"); cb.type = "checkbox"; cb.style.width = "auto"; cb.checked = !!recState[i];
-    cb.addEventListener("change", () => { recState[i] = cb.checked; save("vv_prep_recovery", recState); });
+    cb.addEventListener("change", () => { recState[i] = cb.checked; save("vv_prep_recovery_v2", recState); });
     row.append(mk("span", undefined, step), cb); sec.append(row); cbs.push(cb);
   });
   const resetBtn = mk("button", "btn btn-ghost btn-sm") as HTMLButtonElement;
   resetBtn.type = "button"; resetBtn.textContent = "Reset checklist";
   resetBtn.addEventListener("click", () => {
-    cbs.forEach((cb, i) => { cb.checked = false; recState[i] = false; }); save("vv_prep_recovery", recState);
+    cbs.forEach((cb, i) => { cb.checked = false; recState[i] = false; }); save("vv_prep_recovery_v2", recState);
   });
   const br = mk("div", "btn-row no-print"); br.append(resetBtn); sec.append(br); root.append(sec);
 }
@@ -517,7 +519,8 @@ export function buildPreppingNav(): void {
     const order: string[] = [];
     let curKey: string | null = null;
     for (const el of Array.from(know.children) as HTMLElement[]) {
-      if (el.tagName === "H2") { curKey = el.id; sections.set(curKey, [el]); order.push(curKey); }
+      // Astro ids keep a double hyphen where punctuation was; slug() collapses it to match NOTE_GROUPS.
+      if (el.tagName === "H2") { curKey = slug(el.id); sections.set(curKey, [el]); order.push(curKey); }
       else if (curKey) sections.get(curKey)!.push(el);
     }
 
@@ -593,15 +596,20 @@ export function buildPreppingNav(): void {
   const openTarget = (id: string | null) => {
     if (!id) return;
     const el = document.getElementById(id);
-    if (el && el.tagName === "DETAILS") (el as HTMLDetailsElement).open = true;
+    const group = el?.closest<HTMLDetailsElement>("details.np-group");
+    if (!el || !group || group.open) return;
+    group.open = true;
+    el.scrollIntoView();
   };
   document.querySelectorAll<HTMLAnchorElement>("a[data-opens]").forEach((a) =>
     a.addEventListener("click", () => openTarget(a.dataset.opens || null))
   );
-  if (location.hash.startsWith("#g-")) openTarget(location.hash.slice(1));
-  window.addEventListener("hashchange", () => {
-    if (location.hash.startsWith("#g-")) openTarget(location.hash.slice(1));
-  });
+  openTarget(location.hash.slice(1));
+  window.addEventListener("hashchange", () => openTarget(location.hash.slice(1)));
+  // A second tap on the same link fires no hashchange, so reopen on click too.
+  document.querySelectorAll<HTMLAnchorElement>('main a[href^="#"]').forEach((a) =>
+    a.addEventListener("click", () => openTarget(a.hash.slice(1)))
+  );
 
   // ── Scrollspy on group containers + tool headings ──
   const linksById = new Map<string, HTMLElement[]>();

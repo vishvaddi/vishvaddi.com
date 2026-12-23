@@ -2,7 +2,7 @@
 title: Prepping
 description: Bushcraft, survival, first aid, and self-sufficiency notes — written from an Australian context.
 ogImage: /og/prepping.png
-updatedDate: 2026-07-18
+updatedDate: 2026-12-23
 ---
 
 # Prepping and survival
@@ -21,8 +21,8 @@ The Australian sequence taught by St John and the Australian Resuscitation Counc
 - **R**esponse — tap shoulders firmly, "Can you hear me?"
 - **S**end for help — call 000 (mobile 112). Speaker on, keep working.
 - **A**irway — head tilt, chin lift. Jaw thrust if spinal injury suspected.
-- **B**reathing — look, listen, feel for 10 seconds. Recovery position if breathing; CPR if not.
-- **C**PR — 30 compressions to 2 breaths, 100–120/min, 5–6cm deep. Compression-only if you can't or won't give breaths.
+- **B**reathing — look, listen, feel for 10 seconds. Recovery position if breathing normally. If unresponsive and **not breathing normally**, start CPR; occasional gasps are not normal breathing.
+- **C**PR — 30 compressions to 2 breaths, 100–120/min, a third of the chest depth: more than 5cm for adults, about 5cm for children, about 4cm for infants. Compression-only if you can't or won't give breaths. ([ANZCOR Guideline 8](https://www.anzcor.org/home/basic-life-support/guideline-8-cardiopulmonary-resuscitation-cpr))
 - **D**efibrillate — AEDs are designed for untrained users. Turn it on, follow the prompts.
 
 Do the St John course. The difference between knowing this and being able to perform CPR under pressure is huge.
@@ -31,24 +31,32 @@ Do the St John course. The difference between knowing this and being able to per
 
 Keep these somewhere you can reach without unlocking a screen — a card in the kit, on the fridge, in the wallet.
 
-- **000** — Police, Fire, Ambulance. From a mobile, **112** also connects and will try any available network when yours has no signal.
+- **000** — Police, Fire, Ambulance. From a mobile, **112** reaches the same service. Neither works where there is no mobile coverage at all, so carry a PLB if you're going that far out.
 - **132 500** — SES, for flood and storm damage that isn't immediately life-threatening.
 - **13 11 26** — Poisons Information Centre. Bites, stings, chemical exposure, accidental ingestion.
-- **1800 641 792** — Marine Rescue / Coast Guard.
-- **106** — text-based emergency line for the deaf, or hard-of-hearing and speech-impaired.
+- **1800 641 792** — AMSA Response Centre, for maritime search and rescue.
+- **106** — emergency relay for people using a TTY (teletypewriter). You can't text it from a mobile, and you can't text 000.
 
 ## Beyond first aid — austere medicine
 
 For situations where help isn't coming soon. Drawn mostly from Werner's *Where There Is No Doctor*.
 
-- **ORS** — Oral Rehydration Solution: 1L clean water, 6–8 tsp sugar, 1 tsp salt. Optional half cup of orange juice for potassium. Has saved more lives than any surgical procedure ever has. Small, frequent sips.
+- **ORS** — Oral Rehydration Solution: use pharmacy sachets if you can, and keep some in the kit. If you have none: 1L clean water, **6 level teaspoons of sugar and half a level teaspoon of salt**. Measure it; too much salt is dangerous, especially for children. Small, frequent sips. Talk to a doctor before giving it to a child. ([WHO recipe](https://applications.emro.who.int/docs/WHOEMCSR594E-eng.pdf), [healthdirect](https://www.healthdirect.gov.au/dehydration))
 - **Wound care** — irrigate with clean water under pressure, remove debris, only close clean wounds less than 6–8 hours old. Dirty or older wounds heal from the inside out.
 - **Infection signs** — increasing pain after day 1–2, redness spreading from wound edges, pus, red streaks toward the heart, fever, foul smell. Any of these means antibiotics if you have them, evacuation if you don't.
 - **The 5 killers in the field** — massive haemorrhage, airway obstruction, tension pneumothorax, hypothermia, shock. Treat in that order.
 
 ## Snake bite — Australian protocol
 
-Pressure immobilisation bandage for any Australian snake bite. Firm — as for a sprained ankle. Bandage over the bite site, then the entire limb toward the heart, then splint to prevent movement. Keep the person still and calm. Don't wash the bite (venom on the skin is used for identification). Don't cut, suck, or tourniquet. Call 000.
+Pressure immobilisation for any Australian snake bite:
+
+1. Call 000. Keep the person completely still; don't let them walk.
+2. Put a broad, firm bandage over the bite site.
+3. With a second bandage, start at the fingers or toes and wrap upward over as much of the limb as you can. Firm, as for a sprained ankle.
+4. Splint the limb so its joints can't move.
+5. Leave it all on until hospital.
+
+Don't wash the bite (venom on the skin is used for identification). Don't cut, suck, or tourniquet. ([ANZCOR 9.4.1](https://www.anzcor.org/home/first-aid/guideline-9-4-1-first-aid-management-of-australian-snake-bite), [9.4.8](https://www.anzcor.org/home/first-aid/guideline-9-4-8-envenomation-pressure-immobilisation-technique))
 
 ## Other Australian bites and stings
 
@@ -150,9 +158,9 @@ Australian bush gives you good natural tinder: paperbark (Melaleuca), stringybar
 The body loses 2–3 litres a day in temperate conditions, more in heat or under load. Always purify water you didn't see fall from the sky. Four methods worth knowing — each fails differently, which is why redundancy matters:
 
 - **Boil** — rolling boil for 1 minute (3 minutes above 2000m). Most reliable.
-- **Chemical** — iodine or chlorine dioxide tablets. Lightweight, long shelf life, 30-minute wait.
+- **Chemical** — chlorine dioxide tablets over iodine, which doesn't reliably kill *Cryptosporidium*. Follow the label time; that parasite can take 4 hours. Filter first if you can. ([CDC](https://www.cdc.gov/water-emergency/about/index.html))
 - **Filter** — Sawyer or LifeStraw for parasites and bacteria. Doesn't kill viruses on its own.
-- **UV** — SteriPEN or SODIS (clear PET bottle in sun for 6 hours). Free option, needs clear water.
+- **UV** — SteriPEN, or SODIS: a clear PET bottle in full sun for at least 6 hours, or two days in a row if it's cloudy. Only works on clear water. ([CDC](https://www.cdc.gov/yellow-book/hcp/preparing-international-travelers/water-disinfection-for-travelers.html))
 
 In a pinch: a transpiration bag (clear plastic over a leafy non-toxic branch in sun) gets 100–500ml a day. A solar still works for contaminated sources. Morning dew dragged out of grass with a cloth is surprisingly effective in temperate Australia.
 
@@ -192,7 +200,7 @@ A dull knife is more dangerous than a sharp one — it needs more force, slips m
 ## Natural navigation in the Southern Hemisphere
 
 - **Stick and shadow** — vertical stick in the ground, mark the shadow tip, wait 30 minutes, mark the new tip. The line between them runs east–west; the first mark is west.
-- **Watch method** — point 12 at the sun. True north bisects the angle between 12 and the hour hand.
+- **Watch method** — point 12 at the sun. North is halfway between 12 and the hour hand. In daylight saving, use 1 instead of 12. A rough check only.
 - **Southern Cross** — extend the long axis of the cross 4.5× its own length and drop straight to the horizon: that point is due south. Confirm it with the two bright Pointer stars (Alpha and Beta Centauri) nearby — the perpendicular bisector of the line between them meets the Cross's extended axis at the same south point.
 - **Orion's belt** (visible Nov–May) — the top star always rises due east and sets due west.
 
@@ -210,10 +218,10 @@ What the year actually throws at you, so the kit and the plan track the season r
 
 ## Australian-specific
 
-- **Fire bans** — check the RFS Fires Near Me app before lighting anything. Total Fire Ban days mean no open fires at all, including some camp stoves. NSW fines start at $5,500.
+- **Fire bans** — check the RFS Fires Near Me app before lighting anything. Total Fire Ban days mean no open fires at all, including some camp stoves. In NSW the on-the-spot fine is $2,200, and a court can fine up to $5,500 or jail you for up to 12 months, with far heavier penalties if the fire escapes. ([NSW RFS](https://www.rfs.nsw.gov.au/fire-information/fdr-and-tobans/total-fire-ban-rules))
 - **Snakes** — 880+ reptile species in Australia, and our venomous snakes are all in the Elapidae family. Pressure immobilisation, no exceptions.
 - **Spiders** — funnel-web in the Sydney basin (pressure bandage), redback everywhere (ice, seek help).
-- **Ticks** — paralysis tick on the east coast. Freeze spray or fine-tipped tweezers, never squeeze the body.
+- **Ticks** — paralysis tick on the east coast. Adult ticks: freeze with an ether-containing spray and let it drop off. Don't use household tweezers; squeezing can trigger a reaction. Tiny larvae and nymphs: permethrin cream. Known tick allergy: have it frozen and removed in a hospital emergency department. Call 000 for any sign of anaphylaxis. ([ASCIA](https://www.allergy.org.au/patients/insect-allergy-bites-and-stings/tick-allergy), [ANZCOR 9.4.3](https://www.anzcor.org/home/first-aid/guideline-9-4-3-envenomation-from-tick-bites-and-bee-wasp-and-ant-stings))
 - **Heat** — heat is Australia's primary weather-related killer. More deaths than floods, storms, and bushfires combined (BOM/CSIRO).
 - **Native materials** — paperbark for tinder, water container, and insulation; banksia cones as ember carriers; lomandra for cordage; xanthorrhoea (grass tree) resin as natural adhesive when heated.
 
@@ -280,11 +288,13 @@ The two numbers that size everything:
 The rungs:
 
 1. **Two weeks** — the everyday baseline above, plus 60 L of stored water per person.
-2. **One month** — the four-pillars rotating reserve, plus grid-independent cooking (butane stove and a box of canisters, or the BBQ with a spare bottle), a hygiene stock (soap, toilet paper, bin bags, sanitiser, bleach), and a battery or hand-crank radio.
+2. **One month** — the four-pillars rotating reserve, plus grid-independent cooking, used outdoors only (butane stove and a box of canisters, or the BBQ with a spare bottle), a hygiene stock (soap, toilet paper, bin bags, sanitiser, bleach), and a battery or hand-crank radio.
 3. **Three months** — bulk staples take over. For scale, the retailer plan's full six-month household numbers are 40–60 kg rice, 15–20 kg pasta, 10–15 kg oats, 15–20 kg flour — run your own calorie maths rather than adopting theirs. Add a proper water filter on top of storage, 20 L of vehicle fuel in a jerry can (state law caps home fuel storage — check yours), and FIFO shelving so rotation happens as you cook.
 4. **Six months** — protein depth (lentils, split peas, tinned fish, peanut butter), freeze-dried meals as a cooking-independent backup, and redundancy for anything critical. At this depth rotation is the actual job — if you won't do it, stop at three months.
 
 Two habits from the same plan worth keeping at any depth: never let the car drop below half a tank, and stock morale deliberately — books, games, comfort food, things for kids. Boredom and misery degrade decision-making as surely as hunger does.
+
+**Carbon monoxide kills without warning.** Never run a camping or butane stove, BBQ or generator inside a home, garage, tent or caravan, even with a window open. ([Victorian Department of Health](https://www.health.vic.gov.au/environmental-health/power-blackouts-generators-alternative-appliances-and-carbon-monoxide))
 
 ## The 52-week prep routine
 
@@ -342,7 +352,7 @@ Preparedness isn't a weekend project, it's maintenance. One small task a week ke
 
 40. Restock personal hygiene items
 41. Practise signalling techniques (mirror, whistle)
-42. Check generator fuel and test run (if applicable)
+42. Check generator fuel and test run it outdoors (if applicable)
 43. Review any changes to local emergency services
 44. Test UV water purification device
 45. Practise building an emergency shelter

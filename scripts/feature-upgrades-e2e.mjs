@@ -32,6 +32,17 @@ try {
   check('Radio: current station can be saved and filtered locally', await page.locator('.station-row').count() === 1)
   await page.locator('#random-station-btn').click()
 
+  await page.goto(`${BASE}/prepping/`, { waitUntil: 'load' })
+  const emergencyGroup = page.locator('#g-emergency-first-aid')
+  const emergencyIds = ['emergency-numbers--australia', 'first-aid--drsabcd', 'snake-bite--australian-protocol']
+  for (const id of emergencyIds) check(`prepping: ${id} sits in the emergency group`, await emergencyGroup.locator(`[id="${id}"]`).count() === 1)
+  check('prepping: no section falls through to More', await page.locator('#g-more').count() === 0)
+  await emergencyGroup.evaluate((el) => { el.open = false })
+  await page.locator('.prep-urgent a[href="#snake-bite--australian-protocol"]').click()
+  check('prepping: an emergency shortcut opens its section', await page.locator('[id="snake-bite--australian-protocol"]').isVisible())
+  await page.goto(`${BASE}/offline/`, { waitUntil: 'domcontentloaded' })
+  check('offline: emergency numbers are available', await page.locator('a[href="tel:000"]').isVisible())
+
   await page.goto(`${BASE}/prepping/gear/`, { waitUntil: 'domcontentloaded' })
   const firstLoadout = page.locator('[data-loadout="blackout"] input').first()
   await firstLoadout.check()

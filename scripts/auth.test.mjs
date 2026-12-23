@@ -231,20 +231,20 @@ test('service worker is public, caches only the offline page, retires old caches
     fetch: async () => { throw new TypeError('offline') },
     caches: {
       open: async (name) => ({ add: async (req) => added.push([name, req.url ?? String(req)]) }),
-      keys: async () => ['workbox-precache-v2', 'books', 'gutendex', 'user-work', 'offline-v0', 'offline-v1'],
+      keys: async () => ['workbox-precache-v2', 'books', 'gutendex', 'user-work', 'offline-v1', 'offline-v2'],
       delete: async (name) => deleted.push(name),
-      match: async (url, options) => (url === '/offline/' && options.cacheName === 'offline-v1' ? offline : undefined),
+      match: async (url, options) => (url === '/offline/' && options.cacheName === 'offline-v2' ? offline : undefined),
     },
   })
   let pending = Promise.resolve()
   events.install({ waitUntil: (promise) => { pending = promise } })
   await pending
   assert.equal(added.length, 1)
-  assert.equal(added[0][0], 'offline-v1')
+  assert.equal(added[0][0], 'offline-v2')
   assert.match(added[0][1], /\/offline\/$/)
   events.activate({ waitUntil: (promise) => { pending = promise } })
   await pending
-  assert.deepEqual(deleted, ['workbox-precache-v2', 'books', 'gutendex', 'offline-v0'], 'user caches kept, old offline cache retired')
+  assert.deepEqual(deleted, ['workbox-precache-v2', 'books', 'gutendex', 'offline-v1'], 'user caches kept, old offline cache retired')
   assert.deepEqual(actions, ['skip', 'claim'], 'no longer unregisters itself')
 
   let navResponse

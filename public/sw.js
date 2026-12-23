@@ -1,7 +1,7 @@
 // Offline fallback only — the Play Store app (Trusted Web Activity) needs one.
 // Nothing else is cached: tool data lives in localStorage, and pages must never
 // be served stale or kept from a previous owner session.
-const OFFLINE_CACHE = "offline-v1";
+const OFFLINE_CACHE = "offline-v2";
 const OFFLINE_URL = "/offline/";
 
 self.addEventListener("install", (event) => {
