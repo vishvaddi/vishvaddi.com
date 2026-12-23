@@ -76,6 +76,19 @@ try {
   await page.waitForTimeout(500)
   assert.ok(await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('vv_studio_v2')).synthLaneNotes).flat(2).some(n => n.note === 'A4' && n.vel === 63)))
   console.log('PASS stopping while a keyboard note is held retains the recording')
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.waitForTimeout(200)
+  for (const mode of ['drums', 'pads', 'mix', 'song', 'synth']) {
+    await page.locator(`.wa-modekey[data-mode="${mode}"]`).evaluate(el => el.click())
+    await page.waitForTimeout(150)
+    assert.equal(await page.locator('button.active[aria-label="Play"]').count(), 1, `Transport must keep running in ${mode}`)
+  }
+  await page.locator('.wa-bpm').first().evaluate(el => { el.value = '118'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })) })
+  await page.waitForTimeout(200)
+  assert.equal(await page.locator('button.active[aria-label="Play"]').count(), 1, 'Transport must keep running after a tempo change')
+  await page.getByRole('button', { name: 'Stop', exact: true }).click()
+  assert.equal(await page.locator('button.active[aria-label="Play"]').count(), 0, 'Stop must still stop the transport')
+  console.log('PASS playback continues across workspaces and tempo changes; Stop stops it')
   await page.getByRole('button', { name: 'Save / export', exact: true }).click()
   page.once('dialog', dialog => dialog.accept())
   await page.getByRole('button', { name: 'New song', exact: true }).click()
@@ -120,6 +133,8 @@ try {
   page.on('download', collectStem)
   await page.getByRole('button', { name: 'Export stems', exact: true }).click()
   await page.waitForFunction(() => document.body.textContent.includes('Stems saved'), { timeout: 30000 })
+  // The status text appears as the last download starts, so its event can land afterwards.
+  for (let i = 0; i < 100 && !stems.some(download => download.suggestedFilename().includes('audio-')); i++) await page.waitForTimeout(100)
   page.off('download', collectStem)
   const audioStem = stems.find(download => download.suggestedFilename().includes('audio-'))
   assert.ok(audioStem, 'Imported audio track must have a stem')

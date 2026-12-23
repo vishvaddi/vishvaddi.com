@@ -249,7 +249,7 @@ export function buildLayout(p: LayoutPanels): Layout {
     combinatorTab.classList.toggle('active', synthView === 'combinator');
     p.combinatorPanel.hidden = synthView !== 'combinator';
     if (synthView === 'combinator') window.dispatchEvent(new Event('vv-musical-refresh'));
-    else window.dispatchEvent(new Event('vv-musical-stop'));
+    else window.dispatchEvent(new Event('vv-notes-release'));
     p.pianoRoll.style.display = synthView === "roll" ? "" : "none";
     soundHost.style.display = synthView === "patch" ? "" : "none";
     soundPage.dataset.view = synthView;
@@ -333,7 +333,7 @@ export function buildLayout(p: LayoutPanels): Layout {
   const intentButtons = new Map<"make" | "arrange" | "dj", HTMLButtonElement>();
 
   function setMode(next: ModeId, workspace?: WorkspaceId): void {
-    if (next !== 'synth') window.dispatchEvent(new Event('vv-musical-stop'));
+    if (next !== 'synth') window.dispatchEvent(new Event('vv-notes-release'));
     activeMode = next;
     if ((["drums", "pads", "synth"] as ModeId[]).includes(next)) lastEditMode = next;
     closeOverlays();

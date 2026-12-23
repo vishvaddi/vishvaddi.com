@@ -157,6 +157,8 @@ export function buildSynth(): SynthUI {
     [...heldRec.keys()].forEach(recordSynthOff);
   };
   window.addEventListener("vv-musical-stop", stopPerformance);
+  // Live and auditioned notes only; vv-musical-stop also halts the transport.
+  window.addEventListener("vv-notes-release", stopPerformance);
   window.addEventListener("blur", stopPerformance);
   const audition = (note: string, vel = 105, lenSteps = 2): void => {
     ensureNodes(); playNote(ac(), engine.synthGain!, vsynthPatch, note, vel, ac().currentTime, stepDur() * lenSteps);
@@ -852,6 +854,7 @@ export function buildSynth(): SynthUI {
     } catch { /* Foreign drops cannot alter a project. */ }
   });
   window.addEventListener('vv-musical-stop', combinator.stop);
+  window.addEventListener('vv-notes-release', combinator.stop);
   window.addEventListener('vv-synth-lane-change', () => combinator.refresh());
   window.addEventListener('vv-musical-refresh', () => combinator.refresh());
 

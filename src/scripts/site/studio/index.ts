@@ -420,7 +420,7 @@ export async function initStudio(): Promise<void> {
     undoBtn.disabled = false; redoBtn.disabled = redoStack.length === 0;
   });
   function setBpm(v: number): void {
-    window.dispatchEvent(new Event('vv-musical-stop'));
+    window.dispatchEvent(new Event('vv-notes-release'));
     transport.bpm = Math.max(40, Math.min(240, Math.round(v) || transport.bpm));
     bpmInput.value = String(transport.bpm); lcdBpm.textContent = `${transport.bpm} BPM`; engine.applyFxState(); saveAll();
   }

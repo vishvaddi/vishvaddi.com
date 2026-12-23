@@ -104,6 +104,7 @@ export function bindMidi(button: HTMLButtonElement, target: MidiTarget): HTMLEle
 
 if (typeof window !== "undefined") {
   window.addEventListener("vv-musical-stop", () => router.panic());
+  window.addEventListener("vv-notes-release", () => router.panic());
   window.addEventListener("pagehide", () => router.panic());
   window.addEventListener("blur", () => router.panic());
 }
