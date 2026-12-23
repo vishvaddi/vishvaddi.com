@@ -920,3 +920,9 @@ The auth page used `Referrer-Policy: no-referrer`, which makes Chromium send `Or
 - Audited Site Tools, Studio and Prepping; plan in `docs/IMPROVEMENT_PLAN_2026-12-23.md`. Vish: safety first, offline for Site Tools + Prepping, removed Field tools stay removed, fixes + shared UX only, markup not margin, project off hold.
 - Release 0 built on `fix/release-0-safety`. All release-gate suites pass; the Studio stem check failed once under parallel load because the test stopped listening before the last download, fixed in the test.
 - `audio-tools-e2e` and `studio-daw-e2e` share port 4403, `kitchen-e2e` and `combinator-e2e` share 4417: do not run those pairs together.
+
+## 2026-12-24 — Release 0 deployed
+
+- First deploy attempt on 23/12 stopped at an expired Cloudflare login; nothing changed live. Vish signed in again and `2df1994` deployed as version `71087507-3bd1-43b0-ac4c-010453668408`.
+- Live: seven routes return 200, corrected rehydration text present and the old line gone, `sw.js` serves `offline-v2`. Headless Chrome at phone size: emergency shortcuts open their section, and the offline page shows 000 with no connection.
+- Live Studio check: playback continues through all five workspaces and a tempo change; Stop stops it. No page errors.

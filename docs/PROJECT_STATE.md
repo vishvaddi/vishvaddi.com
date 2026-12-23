@@ -1,14 +1,14 @@
 # Project State
 
-## 2026-12-23 — Release 0: safety text and Studio playback (tested, NOT deployed, uncommitted)
+## 2026-12-23 — Release 0: safety text and Studio playback (DEPLOYED 2026-12-24)
 
-Branch `fix/release-0-safety`, first release of `docs/IMPROVEMENT_PLAN_2026-12-23.md`. Prepping first-aid, water, tick, carbon monoxide, fire-ban and vehicle-recovery advice corrected against linked sources. CPR, emergency numbers and snake bite now sit in the open emergency group (they were in a closed "More" group) and the shortcuts open their section. `/offline/` lists emergency numbers (`sw.js` cache `offline-v2`). Field tools copy no longer advertises removed tools.
+Deployed from pushed master `2df1994`, Cloudflare version `71087507-3bd1-43b0-ac4c-010453668408`; this also put the 04/11 Studio MIDI work live. First release of `docs/IMPROVEMENT_PLAN_2026-12-23.md`. Prepping first-aid, water, tick, carbon monoxide, fire-ban and vehicle-recovery advice corrected against linked sources. CPR, emergency numbers and snake bite now sit in the open emergency group (they were in a closed "More" group) and the shortcuts open their section. `/offline/` lists emergency numbers (`sw.js` cache `offline-v2`). Field tools copy no longer advertises removed tools.
 
-Studio: `vv-notes-release` releases live notes; `vv-musical-stop` also halts the transport. Workspace switches and tempo changes use the first, fixing a regression in the undeployed `6a502c4`.
+Studio: `vv-notes-release` releases live notes; `vv-musical-stop` also halts the transport. Workspace switches and tempo changes use the first, fixing a regression in `6a502c4` before it reached production.
 
 Not verified by reading the source page (sites refused automated access): 112/106 wording and the AMSA number. The watch-method daylight-saving note has no primary source.
 
-## 2026-11-04 ? Studio DAW audit and MIDI keyboard support (tested, awaiting deploy)
+## 2026-11-04 ? Studio DAW audit and MIDI keyboard support (DEPLOYED 2026-12-24 with Release 0)
 
 Branch `feat/studio-daw-audit` repairs Studio MIDI routing, reconnects, sustain, pitch bend, velocity recording, record-target selection, held-note finalisation, scheduled-voice cancellation, export metronome leakage, missing audio stems and silent autosave failures. Mobile MIDI controls use progressive disclosure. Scope and remaining hardware checks: `docs/STUDIO_AUDIT_2026-11-01.md`.
 
