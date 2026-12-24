@@ -1,6 +1,7 @@
 import { auFmt } from "./calc";
 import { tickText } from "./tick";
 import { marginFromMarkup } from "./markup";
+import { trackExport } from "./pro";
 import { writeKey } from "./store";
 import { autosave, copyText, removeRow, showUndo, takeOut, tieRows, watchFields } from "./ux";
 
@@ -86,8 +87,7 @@ export function initRate() {
 
   function addLine(type = "Material", desc = "", qty = "1", cost = "0") {
     const row = document.createElement("div");
-    row.className = "row-grid";
-    row.style.gridTemplateColumns = "auto 1.3fr 0.8fr 0.9fr auto";
+    row.className = "row-grid rate-row";
 
     const sel = document.createElement("select");
     sel.className = "r-type";
@@ -281,7 +281,7 @@ export function initRate() {
       `Unit rate: $${auFmt(rate)}`,
     ].join("\n"));
   });
-  document.getElementById("r-print")?.addEventListener("click", () => window.print());
+  document.getElementById("r-print")?.addEventListener("click", () => { trackExport(); window.print(); });
   const defaults: ShareState = { v: 1, name: "", margin: 15, lines: [] };
   document.getElementById("r-reset")?.addEventListener("click", () => {
     const before = buildState();

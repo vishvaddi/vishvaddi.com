@@ -1,5 +1,15 @@
 # Project State
 
+## 2026-12-24 — Releases 1–5 (built and tested on `feat/releases-1-5`, NOT deployed)
+
+- **Site Tools:** markup label with equivalent margin, super 12%, pack rounding, opt-in public holidays and days off in Programme (2026–2028), calculator/geometry/cut list/Lattice fixes. Shared `src/scripts/site/ux.ts` gives autosave, undo, copy result, inline errors and a failed-save banner. Status colours are tokens (`--status-good/warn/bad`).
+- **Offline:** `sw.js` saves public Site Tools and Prepping pages from a build-time allowlist (`scripts/build-offline-manifest.mjs`) after a visit to /site or /prepping. Private pages, Studio and Lattice are never saved.
+- **Studio:** imported sounds live in IndexedDB (`vishamp-samples`), referenced by key from the autosave; project files still embed audio. Wider undo, saved swing, keyboard, long-press and automation fixes.
+- **Prepping:** lookup failures told apart from "none found", dated forecasts, un-mirrored star chart, pack validation, one shared nav (`PrepNav.astro`).
+- **Metrics:** Rate, Materials, Geometry and Records prints are now counted (`trackExport`). Before this only PDF, Programme, Cut List, Charge-Out and Notepad exports were.
+
+Not verified: real phone, aeroplane mode, MIDI keyboard; Victorian holiday dates (unofficial calendar), 2028 NSW/VIC dates, step ramp figures against the standard. Dependency advisories remain (now including a critical in `cross-spawn`); packages unchanged. Next: `docs/PLAN_2027_USEFUL_AND_PAID.md`.
+
 ## 2026-12-23 — Release 0: safety text and Studio playback (DEPLOYED 2026-12-24)
 
 Deployed from pushed master `2df1994`, Cloudflare version `71087507-3bd1-43b0-ac4c-010453668408`; this also put the 04/11 Studio MIDI work live. First release of `docs/IMPROVEMENT_PLAN_2026-12-23.md`. Prepping first-aid, water, tick, carbon monoxide, fire-ban and vehicle-recovery advice corrected against linked sources. CPR, emergency numbers and snake bite now sit in the open emergency group (they were in a closed "More" group) and the shortcuts open their section. `/offline/` lists emergency numbers (`sw.js` cache `offline-v2`). Field tools copy no longer advertises removed tools.

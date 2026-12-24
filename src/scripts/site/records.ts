@@ -3,6 +3,7 @@
 // shares one add/edit/delete/export engine. Stored in localStorage only; CSP
 // clean (all output via textContent, never innerHTML of user data).
 import { download, auFmt } from "./calc";
+import { trackExport } from "./pro";
 import { writeKey } from "./store";
 import { copyText, showUndo, takeOut, watchFields } from "./ux";
 
@@ -219,7 +220,7 @@ export function initRecords(): void {
     const printBtn = mk("button", "btn btn-ghost btn-sm") as HTMLButtonElement;
     printBtn.type = "button";
     printBtn.textContent = "Print";
-    printBtn.addEventListener("click", () => window.print());
+    printBtn.addEventListener("click", () => { trackExport(); window.print(); });
     exportRow.append(copyBtn, printBtn, exportBtn, clearBtn);
     body.append(exportRow);
 

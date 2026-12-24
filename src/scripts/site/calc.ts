@@ -1,6 +1,7 @@
 // Tiny declarative calculator framework for the /site tool pages.
 // Each calc is a spec; we render a form + live result. All output is set via
 // textContent (no innerHTML of computed/user data) — XSS-safe by construction.
+import { trackExport } from "./pro";
 import { tickText } from "./tick";
 import { announce, askReplace, copyText, persistFields, resultText, showUndo, visibleScope, watchFields, type Values } from "./ux";
 
@@ -331,7 +332,11 @@ export function wireActions(
   document.getElementById("reset")?.addEventListener("click", () => persisted?.reset(undefined, options.onReset));
   const print = document.getElementById("print");
   const email = document.getElementById("email");
-  if (print) print.addEventListener("click", () => (gatePrint ? gatePrint(() => window.print(), print) : window.print()));
+  if (print) print.addEventListener("click", () => {
+    if (gatePrint) return gatePrint(() => window.print(), print);
+    if (options.persist) trackExport();
+    window.print();
+  });
   email?.addEventListener("click", () => {
     location.href = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(summarize(root, title))}`;
   });

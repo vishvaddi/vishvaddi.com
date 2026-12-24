@@ -1,5 +1,7 @@
 # Improvement plan — 23/12/26
 
+**Update 24/12/26:** Release 0 is live. Releases 1–5 are built and tested on `feat/releases-1-5`, not deployed.
+
 Status: Release 0 deployed 24/12/26 (`2df1994`); Releases 1-5 not started. Original baseline: master `6a502c4`. Follows `SITE_AUDIT_2026-09-25.md`, which never checked tool outputs or mobile layouts.
 
 **Do not deploy `6a502c4` as it stands.** It makes `vv-musical-stop` stop the transport, and that event also fires on workspace switches and tempo changes. The live build does not have this bug.

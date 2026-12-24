@@ -926,3 +926,10 @@ The auth page used `Referrer-Policy: no-referrer`, which makes Chromium send `Or
 - First deploy attempt on 23/12 stopped at an expired Cloudflare login; nothing changed live. Vish signed in again and `2df1994` deployed as version `71087507-3bd1-43b0-ac4c-010453668408`.
 - Live: seven routes return 200, corrected rehydration text present and the old line gone, `sw.js` serves `offline-v2`. Headless Chrome at phone size: emergency shortcuts open their section, and the offline page shows 000 with no connection.
 - Live Studio check: playback continues through all five workspaces and a tempo change; Stop stops it. No page errors.
+
+## 2026-12-24 — Releases 1–5 built
+
+- Built on `feat/releases-1-5`; integration built in a separate worktree so parallel edits could not leak into a build. All release-gate suites run in parallel groups on the combined build: 177 unit tests and every browser suite pass. A late Rate Builder layout fix was followed by a rebuild and the Site Tools, Pro, offline, SEO and materials suites; the Studio, audio and life suites were not rerun after it.
+- New suites in `release:check`: offline, prepping, site-tools-ux, studio-ux, studio-samples, both responsive suites and ten unit files.
+- Screenshots caught what the tests missed: Rate Builder's number boxes showed one digit on a phone. Fixed, and the sweep now fails any number box under 60 px.
+- Not deployed.

@@ -45,6 +45,11 @@ export function track(event: string): void {
   }
 }
 
+/** Counts an export that carries no footer of its own; brandedExport counts the rest. */
+export function trackExport(): void {
+  track(proState().pro ? "export_pro" : "export_free");
+}
+
 function cookie(name: string): string | null {
   const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
   return match ? decodeURIComponent(match[1]) : null;

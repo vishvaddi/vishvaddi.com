@@ -10,9 +10,9 @@ Status: proposal, nothing here is built. Follows `IMPROVEMENT_PLAN_2026-12-23.md
 |---|---|
 | Tool views: 121 in October, 188 in November, 284 in December to the 24th | Site counters. Rising, but includes your own visits and some testing |
 | Upgrade prompt shown 11, 7 and 1 times in those months; one checkout click, no payment | Site counters |
-| No PDF, print or image export has been recorded since counting began in September, across about 700 tool views | Site counters. The counting code reads as correct, but no live export has been run to prove it |
+| No counted export since September, across about 700 tool views | Site counters. Only PDF, Programme, Cut List, Charge-Out and Notepad exports were counted; Materials, Geometry and Records prints, and CSV or project files, were not. This release adds the missing prints |
 | Ungated free tools convert about 5.6 payers per 1,000 visitors | ChartMogul, self-reported, B2B software. Generous for this site |
-| So today's traffic supports roughly one sale a month at the very best, and realistically none | Arithmetic on the two rows above |
+| So December's traffic supports one or two sales a month at the very best, and realistically none | 5.6 per 1,000 applied to 284 views, treating every view as a new visitor, which overstates it |
 | A solo builder of 73 construction calculators had 94 of about 140 pages left out of Google after 8 days, and no revenue | One founder's write-up |
 | Simple calculators (paint, plasterboard, charge-out) are crowded, and AI answers take clicks | Search review; vendor study |
 
@@ -69,4 +69,4 @@ Split `tool_view` by tool and leave out your own signed-in visits. Without that,
 
 ## Sources
 
-ChartMogul SaaS conversion report; dev.to "I built 73 free construction calculators in 11 days"; Ahrefs, AI Overviews click study; Plexa tender comparison and working-days tools; DLA Piper on Victoria's security of payment changes (April 2026); SafeWork NSW on SWMS; Google Play testing requirements. The Ahrefs study was seen only as a search excerpt.
+ChartMogul SaaS conversion report; dev.to "I built 73 free construction calculators in 11 days"; Ahrefs, AI Overviews click study; Plexa tender comparison and working-days tools; DLA Piper on Victoria's security of payment changes (April 2026); SafeWork NSW on SWMS; Google Play testing requirements. The Ahrefs study and Presuo's free tier were seen only as search excerpts.

@@ -374,6 +374,10 @@ await withPage('Sweep', '/site/', async (page) => {
       .filter((el) => el.getClientRects().length && el.getBoundingClientRect().height < 39.5)
       .map((el) => el.textContent.trim() || el.getAttribute('aria-label')))
     check(`Sweep: ${route} buttons are at least 40px tall`, small.length === 0, small.slice(0, 5).join(', '))
+    const narrow = await page.evaluate(() => [...document.querySelectorAll('.tool input[type="number"]')]
+      .filter((el) => el.getClientRects().length && el.getBoundingClientRect().width < 60)
+      .map((el) => `${el.id || el.className} ${Math.round(el.getBoundingClientRect().width)}px`))
+    check(`Sweep: ${route} number boxes are wide enough to read`, narrow.length === 0, narrow.slice(0, 5).join(', '))
   }
 })
 
