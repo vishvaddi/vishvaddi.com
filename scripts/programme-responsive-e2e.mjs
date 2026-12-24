@@ -1,6 +1,8 @@
 import { chromium } from 'playwright-core'
+import { serveBuiltSite } from './serve-built-site.mjs'
 
-const BASE = process.argv[2] ?? 'http://localhost:4321'
+const builtSite = process.argv[2] === 'dist' ? await serveBuiltSite(4439) : null
+const BASE = builtSite?.base ?? process.argv[2] ?? 'http://localhost:4321'
 let failures = 0
 const check = (name, value, detail = '') => {
   console.log(`  ${value ? '✓' : '✗'} ${name}${detail ? ` — ${detail}` : ''}`)
@@ -86,6 +88,7 @@ try {
   check('landscape: run completed', false, String(error).slice(0, 180))
 } finally {
   await browser.close()
+  await builtSite?.close()
 }
 
 if (failures) process.exit(1)

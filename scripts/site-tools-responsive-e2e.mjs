@@ -1,6 +1,8 @@
 import { chromium } from 'playwright-core'
+import { serveBuiltSite } from './serve-built-site.mjs'
 
-const BASE = process.argv[2] ?? 'http://127.0.0.1:4322'
+const builtSite = process.argv[2] === 'dist' ? await serveBuiltSite(4438) : null
+const BASE = builtSite?.base ?? process.argv[2] ?? 'http://127.0.0.1:4322'
 let failures = 0
 const check = (name, value, detail = '') => {
   console.log(`  ${value ? '✓' : '✗'} ${name}${detail ? ` — ${detail}` : ''}`)
@@ -100,6 +102,7 @@ try {
   check('suite completed', false, String(error).slice(0, 220))
 } finally {
   await browser.close()
+  await builtSite?.close()
 }
 
 if (failures) process.exit(1)
