@@ -1,5 +1,6 @@
 ---
 import Base from "../../layouts/Base.astro";
+import PrepNav from "../../components/PrepNav.astro";
 import "../../styles/prepping.css";
 
 const knots = [
@@ -72,23 +73,15 @@ const knots = [
 ---
 
 <Base title="Essential Survival Knots" description="An animated guide to eight practical knots for shelter, joining, tensioning and hauling.">
-  <nav class="prep-modes" aria-label="Prepping sections">
-    <a href="/prepping">Guide</a>
-    <a href="/prepping/tools">Field tools</a>
-    <a href="/prepping/gear">Gear</a>
-    <a href="/prepping/pack">Pack list</a>
-    <a href="/prepping/knots" class="active">Knots</a>
-    <a href="/prepping/howto">How-to</a>
-    <a href="/prepping/health">Health</a>
-    <a href="/prepping/planting">Planting</a>
-    <a href="/prepping/science">Science</a>
-  </nav>
+  <PrepNav />
 
   <article class="knots-guide">
     <p class="eyebrow">Field skills / original diagrams</p>
     <h1>Eight knots worth knowing cold</h1>
     <p>Choose by job, practise with real cord, then test close to the ground. The clips reveal expanded rope paths. Use the tying demonstration linked under each knot to learn the hand movements, then dress your knot and check it.</p>
     <aside class="knot-warning"><strong>Not for climbing or life support.</strong> Knots reduce rope strength and can fail when poorly dressed, shock-loaded or tied in unsuitable cord. Use rated equipment and qualified instruction where failure could injure someone.</aside>
+
+    <p class="prep-offline" data-offline-note hidden>You're offline. The knot animations may not play without a connection; the written steps still work.</p>
 
     <div class="knot-index" aria-label="Jump to knot">
       {knots.map((knot) => <a href={`#${knot.id}`}>{knot.name}</a>)}

@@ -1,5 +1,6 @@
 ---
 import Base from "../../layouts/Base.astro";
+import PrepNav from "../../components/PrepNav.astro";
 import "../../styles/prepping.css";
 ---
 
@@ -7,17 +8,7 @@ import "../../styles/prepping.css";
   title="How-to & DIY — basic car maintenance"
   description="Plain, practical how-to guides — starting with basic car maintenance: the monthly driveway check of oil, coolant, tyres, brakes, lights and battery, with Australian specifics and when to see a mechanic."
 >
-  <nav class="prep-modes" aria-label="Prepping sections">
-    <a href="/prepping">Guide</a>
-    <a href="/prepping/tools">Field tools</a>
-    <a href="/prepping/gear">Gear</a>
-    <a href="/prepping/pack">Pack list</a>
-    <a href="/prepping/knots">Knots</a>
-    <a href="/prepping/howto" class="active">How-to</a>
-    <a href="/prepping/health">Health</a>
-    <a href="/prepping/planting">Planting</a>
-    <a href="/prepping/science">Science</a>
-  </nav>
+  <PrepNav />
 
   <h1>How-to &amp; DIY</h1>
   <p>

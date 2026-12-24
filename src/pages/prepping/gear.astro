@@ -1,5 +1,6 @@
 ---
 import Base from "../../layouts/Base.astro";
+import PrepNav from "../../components/PrepNav.astro";
 import "../../styles/prepping.css";
 
 type Item = { name: string; why: string };
@@ -74,17 +75,7 @@ const loadouts = [
   title="Go Bags"
   description="Three tiers of survival bag — Get Home, Bug Out, and INCH — each with a curated kit list and the reasoning behind every pick. Australian context."
 >
-  <nav class="prep-modes" aria-label="Prepping sections">
-    <a href="/prepping">Guide</a>
-    <a href="/prepping/tools">Field tools</a>
-    <a href="/prepping/gear" class="active">Gear</a>
-    <a href="/prepping/pack">Pack list</a>
-    <a href="/prepping/knots">Knots</a>
-    <a href="/prepping/howto">How-to</a>
-    <a href="/prepping/health">Health</a>
-    <a href="/prepping/planting">Planting</a>
-    <a href="/prepping/science">Science</a>
-  </nav>
+  <PrepNav />
 
   <article>
     <p class="eyebrow"><a href="/prepping">Prepping</a> / Go bags</p>

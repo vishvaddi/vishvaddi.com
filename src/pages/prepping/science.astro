@@ -1,5 +1,6 @@
 ---
 import Base from "../../layouts/Base.astro";
+import PrepNav from "../../components/PrepNav.astro";
 import "../../styles/site.css";
 import "../../styles/prepping.css";
 ---
@@ -8,17 +9,7 @@ import "../../styles/prepping.css";
   title="Science — Periodic Table"
   description="Interactive periodic table of the elements — tap any element for atomic number, mass, category, group, period and what it's used for. Filter by category, search by name."
 >
-  <nav class="prep-modes" aria-label="Prepping sections">
-    <a href="/prepping">Guide</a>
-    <a href="/prepping/tools">Field tools</a>
-    <a href="/prepping/gear">Gear</a>
-    <a href="/prepping/pack">Pack list</a>
-    <a href="/prepping/knots">Knots</a>
-    <a href="/prepping/howto">How-to</a>
-    <a href="/prepping/health">Health</a>
-    <a href="/prepping/planting">Planting</a>
-    <a href="/prepping/science" class="active">Science</a>
-  </nav>
+  <PrepNav />
 
   <div class="blueprint tool pt-tool">
     <h1>Periodic Table</h1>

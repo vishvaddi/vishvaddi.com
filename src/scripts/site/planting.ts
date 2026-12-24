@@ -1,3 +1,5 @@
+import { sowsIn, sydneyMonth } from "./prepping-model";
+
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -5,12 +7,6 @@ const MONTHS = [
 const DEFAULT_ZONE = "au-temperate";
 const STORAGE_KEY = "vv_planting_zone";
 
-function currentSydneyMonth(): number {
-  return Number(new Intl.DateTimeFormat("en-AU", {
-    month: "numeric",
-    timeZone: "Australia/Sydney",
-  }).format(new Date()));
-}
 
 export function initPlantingCalendar(): void {
   const zoneSelect = document.querySelector<HTMLSelectElement>("#zone-select");
@@ -28,7 +24,7 @@ export function initPlantingCalendar(): void {
   let zone = availableZones.has(requestedZone) ? requestedZone : DEFAULT_ZONE;
   const monthParam = params.get("month");
   const requestedMonth = monthParam === null ? Number.NaN : Number(monthParam);
-  let month = requestedMonth >= 0 && requestedMonth <= 12 ? requestedMonth : currentSydneyMonth();
+  let month = requestedMonth >= 0 && requestedMonth <= 12 ? requestedMonth : sydneyMonth(new Date());
 
   function syncUrl(): void {
     const next = new URL(location.href);
@@ -51,8 +47,7 @@ export function initPlantingCalendar(): void {
 
     let count = 0;
     cards.forEach((card) => {
-      const sowingMonths = (card.dataset.sow || "").split(",").map(Number);
-      const visible = card.dataset.zone === zone && (month === 0 || sowingMonths.includes(month));
+      const visible = card.dataset.zone === zone && sowsIn(card.dataset.sow || "", month);
       card.hidden = !visible;
       if (visible) count++;
     });

@@ -288,6 +288,8 @@
   }
 }
 
+.prep-offline { color: var(--muted); font-size: 0.9rem; }
+
 /* Collapsible knowledge groups. */
 .np-group { border-top: 1px solid var(--rule); scroll-margin-top: 5rem; }
 .np-group:last-of-type { border-bottom: 1px solid var(--rule); }

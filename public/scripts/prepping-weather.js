@@ -265,24 +265,72 @@
     });
   }
 
-  async function load(place) {
+  var shown = null;
+  var wanted = DEFAULT_PLACE;
+  var mapKey = "";
+  var latest = 0;
+
+  function placeKey(place) {
+    return place.lat.toFixed(2) + "," + place.lon.toFixed(2);
+  }
+
+  function clearForecast() {
+    shown = null;
+    ["weather-current", "weather-days"].forEach(function (id) {
+      if ($(id)) $(id).textContent = "";
+    });
+  }
+
+  function age() {
+    return "the forecast for " + shown.label + " fetched at " + timeFmt.format(shown.at) + ", " + dateFmt.format(shown.at);
+  }
+
+  function offlineText() {
+    return shown
+      ? "You're offline. Showing " + age() + "; it may be out of date."
+      : "You're offline. The forecast for " + wanted.label + " needs a connection.";
+  }
+
+  async function load(place, note) {
+    var request = ++latest;
+    wanted = place;
+    if (shown && shown.key !== placeKey(place)) clearForecast();
+    if (navigator.onLine === false) {
+      setStatus(offlineText());
+      return;
+    }
+    if (mapKey !== placeKey(place)) {
+      mapKey = placeKey(place);
+      updateWindy(place.lat, place.lon);
+    }
     setStatus("Loading forecast for " + place.label + "...");
     try {
       var data = await fetchForecast(place.lat, place.lon);
+      if (request !== latest) return;
+      if (!data.current || !data.daily) throw new Error("Forecast incomplete");
       renderCurrent(data, place.label);
       renderDays(data);
-      updateWindy(place.lat, place.lon);
-      setStatus("Forecast from Open-Meteo for " + place.label + ". Official warnings are linked below.");
+      shown = { key: placeKey(place), label: place.label, at: new Date() };
+      setStatus((note ? note + " " : "") + "Showing " + age() + " from Open-Meteo. Official warnings are linked below.");
     } catch (err) {
-      setStatus("Weather failed to load. Check BOM warnings directly below.");
+      if (request !== latest) return;
+      if (navigator.onLine === false) {
+        setStatus(offlineText());
+      } else if (shown) {
+        setStatus("Couldn't refresh. Showing " + age() + "; it may be out of date.");
+      } else {
+        clearForecast();
+        setStatus("Weather failed to load for " + place.label + ". Check BOM warnings directly below.");
+      }
     }
   }
 
   function requestLocation() {
     if (!navigator.geolocation) {
-      setStatus("Geolocation is not available in this browser. Showing Sydney forecast.");
+      load(DEFAULT_PLACE, "Location isn't available in this browser.");
       return;
     }
+    latest++;
     setStatus("Waiting for location permission...");
     navigator.geolocation.getCurrentPosition(function (pos) {
       load({
@@ -291,8 +339,7 @@
         label: "Your location",
       });
     }, function () {
-      setStatus("Location permission was not granted. Showing Sydney forecast.");
-      load(DEFAULT_PLACE);
+      load(DEFAULT_PLACE, "Your location wasn't available.");
     }, {
       enableHighAccuracy: false,
       maximumAge: 10 * 60 * 1000,
@@ -303,6 +350,8 @@
   document.addEventListener("DOMContentLoaded", function () {
     var button = $("weather-location");
     if (button) button.addEventListener("click", requestLocation);
+    window.addEventListener("offline", function () { setStatus(offlineText()); });
+    window.addEventListener("online", function () { load(wanted); });
     load(DEFAULT_PLACE);
   });
 })();

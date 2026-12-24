@@ -35,7 +35,7 @@ import Base from "../layouts/Base.astro";
     <li><strong>ElevenLabs</strong> — Reader and Feeds "Listen". The passage or headline being read aloud is sent through this site's <code>/api/tts</code> proxy to ElevenLabs to make the audio; the audio is cached on Cloudflare by text so repeats aren't re-sent. If the voice budget is used up, the browser's own voice reads instead and nothing leaves the device.</li>
     <li><strong>Project Gutenberg, Standard Ebooks and Gutendex</strong> — Reader. Your search terms and the book you open are fetched from these catalogues through this site's proxy.</li>
     <li><strong>LibriVox and archive.org</strong> — Reader audiobooks. Searches go to LibriVox through this site's proxy; the recordings themselves are hosted on archive.org.</li>
-    <li><strong>Open-Meteo</strong> — Prepping weather and the standby screen. The forecast request carries a location: the Sydney default, a place you type, or your device position if you allow it.</li>
+    <li><strong>Open-Meteo</strong> — Prepping weather and the standby screen. The forecast request goes straight from your browser with coordinates: Sydney by default, or your device position if you press "Use my location".</li>
     <li><strong>radio-browser.info and the stations' own stream hosts</strong> — Radio. Station searches go to radio-browser; pressing play connects your browser directly to the station's stream server, which sees your IP address like any radio app would.</li>
     <li><strong>Windy</strong> — the embedded wind map on the prepping tools page loads inside a frame from windy.com and follows Windy's own privacy policy.</li>
     <li><strong>YouTube (youtube-nocookie.com) and archive.org</strong> — TV. Videos play inside frames from those sites.</li>
@@ -52,8 +52,14 @@ import Base from "../layouts/Base.astro";
     Chrome and most browsers that means the audio is processed by the browser
     vendor's speech service (Google, for Chrome) while you dictate. The transcript,
     any optional audio capture and photos are saved only on your device.
-    <strong>Location:</strong> the prepping weather page can use your device position
-    for a local forecast, which is sent to Open-Meteo as coordinates and not stored.
+    <strong>Location:</strong> the Prepping field tools ask for your device position
+    only when you press a location button or load the nearby map. For the forecast
+    your coordinates go to Open-Meteo, and the embedded Windy map receives them
+    rounded to about a kilometre. For nearby search, the coordinates of your
+    position (or of the map centre) go through this site's server to an
+    OpenStreetMap Overpass service, and map tiles for the area viewed are fetched
+    from OpenStreetMap through this site. Sun and Moon times and the sky chart are
+    worked out on your device. This site does not save your position.
   </p>
 
   <h2>Optional Deep Swarm cloud saves</h2>

@@ -1,0 +1,15 @@
+---
+import { FIELD_SECTIONS } from "../data/field-sections";
+
+const path = Astro.url.pathname.replace(/\/$/, "");
+---
+
+<nav class="prep-modes" aria-label="Prepping sections">
+  {FIELD_SECTIONS.map(([href, label]) => (
+    <a href={href} class={path === href ? "active" : undefined} aria-current={path === href ? "page" : undefined}>{label}</a>
+  ))}
+</nav>
+
+<script>
+  import "../scripts/site/prep-sections";
+</script>

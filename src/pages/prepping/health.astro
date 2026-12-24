@@ -1,5 +1,6 @@
 ---
 import Base from "../../layouts/Base.astro";
+import PrepNav from "../../components/PrepNav.astro";
 import "../../styles/site.css";
 import "../../styles/prepping.css";
 ---
@@ -8,17 +9,7 @@ import "../../styles/prepping.css";
   title="Health"
   description="Health and fitness for self-reliance — BMI, BMR/TDEE, body fat, one-rep max, macros and water intake calculators, plus bodyweight and food-energy converters. Runs entirely in your browser."
 >
-  <nav class="prep-modes" aria-label="Prepping sections">
-    <a href="/prepping">Guide</a>
-    <a href="/prepping/tools">Field tools</a>
-    <a href="/prepping/gear">Gear</a>
-    <a href="/prepping/pack">Pack list</a>
-    <a href="/prepping/knots">Knots</a>
-    <a href="/prepping/howto">How-to</a>
-    <a href="/prepping/health" class="active">Health</a>
-    <a href="/prepping/planting">Planting</a>
-    <a href="/prepping/science">Science</a>
-  </nav>
+  <PrepNav />
 
   <div class="blueprint tool">
     <h1>Health</h1>
@@ -75,6 +66,7 @@ import "../../styles/prepping.css";
 
   <script>
     import { mountCalcs, wireActions, type CalcSpec } from "../../scripts/site/calc";
+    import { formatHoursMinutes, formatPace } from "../../scripts/site/prepping-model";
 
     const f1 = (n: number) => n.toLocaleString("en-AU", { maximumFractionDigits: 1 });
     const f0 = (n: number) => n.toLocaleString("en-AU", { maximumFractionDigits: 0 });
@@ -266,13 +258,11 @@ import "../../styles/prepping.css";
         compute: (v) => {
           if (v.km <= 0 || v.min <= 0) return null;
           const paceMin = v.min / v.km;
-          const mm = Math.floor(paceMin);
-          const ss = Math.round((paceMin - mm) * 60);
           return {
             rows: [
-              [`${mm}:${String(ss).padStart(2, "0")} /km`, "pace"],
+              [`${formatPace(paceMin)} /km`, "pace"],
               [f1((v.km / v.min) * 60) + " km/h", "speed"],
-              [`${Math.floor((paceMin * 10) / 60)}:${String(Math.round((paceMin * 10) % 60)).padStart(2, "0")}`, "10 km at this pace (h:mm)"],
+              [formatHoursMinutes(paceMin * 10), "10 km at this pace (h:mm)"],
             ],
           };
         },
@@ -318,6 +308,7 @@ import "../../styles/prepping.css";
     tabs.forEach((t, i) => {
       const panel = document.createElement("div");
       panel.className = "fit-panel";
+      panel.dataset.printSection = "";
       panel.hidden = i !== 0;
       mountCalcs(panel, t.ids.map((id) => specs[id]));
       root.append(panel);
@@ -327,13 +318,39 @@ import "../../styles/prepping.css";
       b.type = "button";
       b.className = "fit-tab" + (i === 0 ? " active" : "");
       b.textContent = t.name;
-      b.addEventListener("click", () => {
-        panels.forEach((p, j) => (p.hidden = j !== i));
-        buttons.forEach((btn, j) => btn.classList.toggle("active", j === i));
-      });
+      b.addEventListener("click", () => select(i));
       tabBar.append(b);
       buttons.push(b);
     });
+
+    function select(i: number) {
+      panels.forEach((p, j) => (p.hidden = j !== i));
+      buttons.forEach((btn, j) => btn.classList.toggle("active", j === i));
+    }
+
+    const storageKey = "vv_health_inputs_v1";
+    let saved: Record<string, string> = {};
+    try { saved = JSON.parse(localStorage.getItem(storageKey) || "{}") || {}; } catch { saved = {}; }
+    root.querySelectorAll("input").forEach((input) => {
+      if (typeof saved[input.id] !== "string") return;
+      input.value = saved[input.id];
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    root.addEventListener("input", (event) => {
+      const input = event.target as HTMLInputElement;
+      saved[input.id] = input.value;
+      try { localStorage.setItem(storageKey, JSON.stringify(saved)); } catch { /* storage blocked: values last for this visit */ }
+    });
+
+    const revealHash = () => {
+      const target = document.getElementById(location.hash.slice(1));
+      const i = panels.findIndex((p) => target && p.contains(target));
+      if (i < 0) return;
+      select(i);
+      target!.scrollIntoView();
+    };
+    window.addEventListener("hashchange", revealHash);
+    revealHash();
 
     wireActions(root, "Fitness & nutrition");
   </script>

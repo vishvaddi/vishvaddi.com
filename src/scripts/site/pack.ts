@@ -2,17 +2,7 @@
 // live in localStorage and a whole pack can be shared via a URL hash (base64),
 // so there's no server and nothing leaves the device unless you copy the link.
 
-type Item = {
-  id: string;
-  name: string;
-  qty: number;
-  weight: number; // grams, always
-  worn: boolean;
-  consumable: boolean;
-};
-type Category = { id: string; name: string; items: Item[] };
-type Pack = { id: string; name: string; unit: Unit; categories: Category[] };
-type Unit = "g" | "kg" | "oz" | "lb";
+import { addShared, decodeShare, encodeShare, readLibrary, sanitisePack, uid, type Category, type Item, type Pack, type Unit } from "./prepping-model";
 
 const STORE = "vv-packs";
 const FACTOR: Record<Unit, number> = { g: 1, kg: 1000, oz: 28.3495, lb: 453.592 };
@@ -20,8 +10,7 @@ const DECIMALS: Record<Unit, number> = { g: 0, kg: 2, oz: 1, lb: 2 };
 
 let packs: Pack[] = [];
 let activeId = "";
-
-const uid = (): string => Math.random().toString(36).slice(2, 9);
+let notice = "";
 const active = (): Pack => packs.find((p) => p.id === activeId) || packs[0];
 
 function toUnit(grams: number, u: Unit): number {
@@ -69,34 +58,51 @@ function defaultPack(): Pack {
 }
 
 function load(): void {
-  // A shared pack in the URL takes priority and is imported into the library.
-  const hash = location.hash.match(/pack=([^&]+)/);
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(STORE);
-    packs = raw ? JSON.parse(raw) : [];
+    raw = localStorage.getItem(STORE);
   } catch {
-    packs = [];
+    /* storage blocked */
   }
-  if (hash) {
+  const library = readLibrary(raw);
+  packs = library.packs;
+  if (library.damaged) {
     try {
-      const shared = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(hash[1]))))) as Pack;
-      shared.id = uid();
-      shared.name = shared.name + " (shared)";
-      packs.unshift(shared);
-      history.replaceState(null, "", location.pathname);
+      localStorage.setItem(STORE + "-damaged", raw as string);
     } catch {
-      /* malformed share link — ignore */
+      /* quota */
     }
+    notice = "Some saved pack data couldn't be read. A copy has been kept on this device.";
   }
-  if (!packs.length) packs = [defaultPack()];
-  activeId = packs[0].id;
+  if (!importFromHash()) {
+    if (!packs.length) packs = [defaultPack()];
+    activeId = packs[0].id;
+  }
 }
 
-function save(): void {
+function importFromHash(): boolean {
+  const hash = location.hash.match(/pack=([^&]+)/);
+  if (!hash) return false;
+  const shared = decodeShare(hash[1]);
+  if (!shared) {
+    notice = "That share link is damaged or incomplete, so nothing was added. Your saved packs are unchanged.";
+    return false;
+  }
+  const added = addShared(packs, shared);
+  packs = added.packs;
+  activeId = added.active.id;
+  notice = `Showing "${added.active.name}" from a share link. Your other packs are unchanged.`;
+  if (save()) history.replaceState(null, "", location.pathname);
+  return true;
+}
+
+function save(): boolean {
   try {
     localStorage.setItem(STORE, JSON.stringify(packs));
+    return true;
   } catch {
     /* private mode / quota — tool still works for this session */
+    return false;
   }
 }
 
@@ -130,6 +136,11 @@ function render(): void {
   const p = active();
   root.innerHTML = "";
 
+  if (notice) {
+    const note = el("p", "pack-notice", notice);
+    note.setAttribute("role", "status");
+    root.appendChild(note);
+  }
   root.appendChild(toolbar(p));
   root.appendChild(summary(p));
   root.appendChild(breakdown(p));
@@ -151,6 +162,7 @@ function toolbar(p: Pack): HTMLElement {
   const bar = el("div", "pack-toolbar");
 
   const sel = el("select", "pack-select");
+  sel.setAttribute("aria-label", "Pack");
   packs.forEach((pk) => {
     const o = el("option");
     o.value = pk.id;
@@ -188,6 +200,7 @@ function toolbar(p: Pack): HTMLElement {
   }));
 
   const unit = el("select", "pack-select pack-unit");
+  unit.setAttribute("aria-label", "Weight units");
   (["g", "kg", "oz", "lb"] as Unit[]).forEach((u) => {
     const o = el("option"); o.value = u; o.textContent = u;
     if (u === p.unit) o.selected = true; unit.appendChild(o);
@@ -196,8 +209,7 @@ function toolbar(p: Pack): HTMLElement {
   bar.append(el("span", "pack-lbl", "Units"), unit);
 
   bar.appendChild(mkBtn("Share link", () => {
-    const data = btoa(unescape(encodeURIComponent(JSON.stringify(p))));
-    const link = location.origin + location.pathname + "#pack=" + encodeURIComponent(data);
+    const link = location.origin + location.pathname + "#pack=" + encodeShare(p);
     navigator.clipboard?.writeText(link).then(
       () => alert("Share link copied to clipboard."),
       () => prompt("Copy this share link:", link),
@@ -211,12 +223,13 @@ function toolbar(p: Pack): HTMLElement {
   }));
   const importBtn = mkBtn("Import", () => fileInput.click());
   const fileInput = el("input", "pack-file"); fileInput.type = "file"; fileInput.accept = "application/json";
+  fileInput.setAttribute("aria-label", "Pack file to import");
   fileInput.addEventListener("change", () => {
     const f = fileInput.files?.[0]; if (!f) return;
     f.text().then((t) => {
       try {
-        const imp = JSON.parse(t) as Pack;
-        imp.id = uid(); imp.categories.forEach((c) => { c.id = uid(); c.items.forEach((it) => (it.id = uid())); });
+        const imp = sanitisePack(JSON.parse(t), true);
+        if (!imp) throw new Error("not a pack");
         packs.push(imp); activeId = imp.id; save(); render();
       } catch { alert("That file isn't a valid pack export."); }
     });
@@ -297,12 +310,14 @@ function renderCategory(p: Pack, c: Category): HTMLElement {
   const head = el("div", "pack-cat-head");
   const name = el("input", "pack-cat-name");
   name.value = c.name;
+  name.setAttribute("aria-label", "Category name");
   name.addEventListener("change", () => { c.name = name.value.trim() || "Category"; save(); refreshTotals(); });
   const sub = el("span", "pack-cat-subtotal");
   sub.dataset.cat = c.id;
   sub.textContent = fmt(catGrams(c), p.unit) + " " + p.unit;
   const del = el("button", "pack-x", "✕");
   del.title = "Delete category";
+  del.setAttribute("aria-label", "Delete category " + c.name);
   del.addEventListener("click", () => {
     if (!c.items.length || confirm("Delete category \"" + c.name + "\" and its items?")) {
       p.categories = p.categories.filter((x) => x.id !== c.id); save(); render();
@@ -337,7 +352,8 @@ function renderItem(p: Pack, c: Category, it: Item): HTMLElement {
 
   const name = el("input", "pack-i-name");
   name.value = it.name; name.placeholder = "Item name";
-  name.addEventListener("input", () => { it.name = name.value; save(); });
+  name.setAttribute("aria-label", "Item name");
+  name.addEventListener("input", () => { it.name = name.value; save(); relabel(); });
 
   const qty = el("input", "pack-i-num"); qty.type = "number"; qty.min = "0"; qty.step = "1";
   qty.value = String(it.qty);
@@ -360,12 +376,24 @@ function renderItem(p: Pack, c: Category, it: Item): HTMLElement {
   const del = el("button", "pack-x", "✕"); del.title = "Remove item";
   del.addEventListener("click", () => { c.items = c.items.filter((x) => x.id !== it.id); save(); render(); });
 
-  row.append(name, qty, wWrap, wrapChk(worn), wrapChk(cons), del);
+  const relabel = (): void => {
+    const of = it.name.trim() || "new item";
+    qty.setAttribute("aria-label", "Quantity of " + of);
+    weight.setAttribute("aria-label", `Weight of ${of} in ${p.unit}`);
+    worn.setAttribute("aria-label", of + " is worn");
+    cons.setAttribute("aria-label", of + " is consumable");
+    del.setAttribute("aria-label", "Remove " + of);
+  };
+  relabel();
+
+  row.append(name, field("Qty", qty), field("Weight", wWrap), field("Worn", worn, "pack-c"), field("Cons.", cons, "pack-c"), del);
   return row;
 }
 
-function wrapChk(input: HTMLElement): HTMLElement {
-  const s = el("span", "pack-c"); s.appendChild(input); return s;
+function field(caption: string, control: HTMLElement, cls = ""): HTMLElement {
+  const label = el("label", ("pack-field " + cls).trim());
+  label.append(el("span", "pack-field-cap", caption), control);
+  return label;
 }
 
 export function initPack(): void {
@@ -374,4 +402,9 @@ export function initPack(): void {
   root = mount;
   load();
   render();
+  window.addEventListener("hashchange", () => {
+    if (!/pack=/.test(location.hash)) return;
+    importFromHash();
+    render();
+  });
 }

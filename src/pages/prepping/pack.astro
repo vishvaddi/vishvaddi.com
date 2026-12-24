@@ -1,5 +1,6 @@
 ---
 import Base from "../../layouts/Base.astro";
+import PrepNav from "../../components/PrepNav.astro";
 import "../../styles/prepping.css";
 ---
 
@@ -7,17 +8,7 @@ import "../../styles/prepping.css";
   title="Pack list — gear weight"
   description="A LighterPack-style gear-list and pack-weight calculator for get-home bags, bug-out kits and hikes. Categories, base/worn/consumable weights, a visual breakdown and shareable lists. Runs entirely in your browser."
 >
-  <nav class="prep-modes" aria-label="Prepping sections">
-    <a href="/prepping">Guide</a>
-    <a href="/prepping/tools">Field tools</a>
-    <a href="/prepping/gear">Gear</a>
-    <a href="/prepping/pack" class="active">Pack list</a>
-    <a href="/prepping/knots">Knots</a>
-    <a href="/prepping/howto">How-to</a>
-    <a href="/prepping/health">Health</a>
-    <a href="/prepping/planting">Planting</a>
-    <a href="/prepping/science">Science</a>
-  </nav>
+  <PrepNav />
 
   <h1>Pack list</h1>
   <p>
@@ -141,9 +132,24 @@ import "../../styles/prepping.css";
     .pack-add-item:hover { color: var(--fg); border-color: #2c63d6; }
     .pack-add-cat { margin-top: 0.25rem; }
 
-    @media (max-width: 560px) {
-      .pack-row { grid-template-columns: 1fr 2.6rem 5rem 2rem 2rem 1.5rem; gap: 0.25rem; }
-      .pack-i-name, .pack-i-num { font-size: 0.82rem; padding: 0.3rem; }
+    .pack-notice { padding: 0.6rem 0.75rem; border: 1px solid var(--rule); border-radius: 8px; font-size: 0.9rem; }
+    .pack-field { min-width: 0; }
+    .pack-field-cap { display: none; }
+
+    @media (max-width: 640px) {
+      .pack-row-head { display: none; }
+      .pack-row {
+        grid-template-columns: 3.5rem minmax(0, 1fr) 2.75rem 2.75rem 2.75rem;
+        gap: 0.35rem; align-items: end; padding-bottom: 0.6rem; border-bottom: 1px solid var(--rule);
+      }
+      .pack-i-name { grid-column: 1 / -1; }
+      .pack-field-cap { display: block; font-size: 0.66rem; color: var(--muted); }
+      .pack-field.pack-c { flex-direction: column; }
+      .pack-i-name, .pack-i-num { font-size: 1rem; padding: 0.3rem; min-height: 44px; }
+      .pack-chk { width: 44px; height: 44px; margin: 0; }
+      .pack-x { width: 44px; height: 44px; }
+      .pack-select, .pack-btn, .pack-add-item, .pack-add-cat, .pack-cat-name { min-height: 44px; }
+      .pack-cat-head .pack-x { flex: 0 0 44px; }
     }
   </style>
 </Base>

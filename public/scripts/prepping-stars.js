@@ -61,7 +61,9 @@
   }
   function skyXY(alt, az, W, H) {
     var r = Math.max(0, (90 - alt) / 90), azR = az * DEG;
-    return { x: W / 2 + r * W * 0.44 * Math.sin(azR), y: H / 2 - r * H * 0.44 * Math.cos(azR) };
+    var radius = Math.min(W, H) * 0.44;
+    // Seen from below (looking up), east is left of north.
+    return { x: W / 2 - r * radius * Math.sin(azR), y: H / 2 - r * radius * Math.cos(azR) };
   }
 
   function draw() {
@@ -77,7 +79,7 @@
     ctx.fillStyle = "rgba(80,110,170,0.45)"; ctx.font = "9px monospace"; ctx.textAlign = "center";
     var rr = Math.min(W, H) * 0.46;
     ctx.fillText("N", W / 2, H / 2 - rr + 11); ctx.fillText("S", W / 2, H / 2 + rr - 1);
-    ctx.fillText("E", W / 2 + rr - 5, H / 2 + 4); ctx.fillText("W", W / 2 - rr + 5, H / 2 + 4);
+    ctx.fillText("E", W / 2 - rr + 5, H / 2 + 4); ctx.fillText("W", W / 2 + rr - 5, H / 2 + 4);
 
     var proj = STARS.map(function (s) {
       var aa = altAz(s[0], s[1], lat, lst), p = skyXY(aa.alt, aa.az, W, H);
@@ -114,11 +116,20 @@
     ctx.fillText("UTC " + String(now.getUTCHours()).padStart(2, "0") + ":" + String(now.getUTCMinutes()).padStart(2, "0"), W - 8, H - 7);
   }
 
-  function start() { draw(); setInterval(draw, 60000); window.addEventListener("resize", draw); }
-  if (navigator.geolocation) {
+  draw();
+  setInterval(draw, 60000);
+  window.addEventListener("resize", draw);
+
+  var button = document.getElementById("sky-location");
+  var status = document.getElementById("sky-status");
+  function say(text) { if (status) status.textContent = text; }
+  if (button) button.addEventListener("click", function () {
+    if (!navigator.geolocation) { say("Location isn't available here. Showing Sydney."); return; }
+    say("Locating…");
     navigator.geolocation.getCurrentPosition(
-      function (pos) { lat = pos.coords.latitude; lon = pos.coords.longitude; locKnown = true; start(); },
-      start, { timeout: 8000 }
+      function (pos) { lat = pos.coords.latitude; lon = pos.coords.longitude; locKnown = true; say("Showing your sky."); draw(); },
+      function () { say(locKnown ? "Couldn't update your location." : "Location wasn't available. Showing Sydney."); },
+      { maximumAge: 600000, timeout: 8000 }
     );
-  } else { start(); }
+  });
 })();

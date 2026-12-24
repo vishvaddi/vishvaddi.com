@@ -1,5 +1,6 @@
 ---
 import Base from "../../layouts/Base.astro";
+import PrepNav from "../../components/PrepNav.astro";
 import "../../styles/site.css";
 import "../../styles/prepping.css";
 ---
@@ -8,23 +9,14 @@ import "../../styles/prepping.css";
   title="Field Survival — Tools"
   description="Field tools for Australia — local weather and wind, sun and moon times, a southern sky chart, a nearby map, emergency contacts and a vehicle recovery checklist."
 >
-  <nav class="prep-modes" aria-label="Prepping sections">
-    <a href="/prepping">Guide</a>
-    <a href="/prepping/tools" class="active">Field tools</a>
-    <a href="/prepping/gear">Gear</a>
-    <a href="/prepping/pack">Pack list</a>
-    <a href="/prepping/knots">Knots</a>
-    <a href="/prepping/howto">How-to</a>
-    <a href="/prepping/health">Health</a>
-    <a href="/prepping/planting">Planting</a>
-    <a href="/prepping/science">Science</a>
-  </nav>
+  <PrepNav />
 
   <h1>Field tools</h1>
   <p>
     The working tools behind the <a href="/prepping">knowledge notes</a> —
     local weather and wind, sun and moon times, a southern sky chart, a nearby map,
-    emergency contacts and a vehicle recovery checklist. They need a connection.
+    emergency contacts and a vehicle recovery checklist. The forecast, maps and
+    nearby search need a connection.
     Weather and map lookups send a location to outside services; see
     <a href="/privacy/">privacy</a>.
   </p>
@@ -59,7 +51,8 @@ import "../../styles/prepping.css";
     <p style="font-size:0.9rem;color:var(--muted);margin-bottom:0.75rem">
       Surface wind and pressure. The map recentres when you use your location.
     </p>
-    <div style="border-radius:10px;overflow:hidden;border:1px solid var(--rule)">
+    <p class="prep-offline" data-offline-note hidden>You're offline. The weather map needs a connection.</p>
+    <div data-online-only style="border-radius:10px;overflow:hidden;border:1px solid var(--rule)">
       <iframe
         id="weather-windy"
         src="https://embed.windy.com/embed2.html?lat=-33.87&lon=151.21&zoom=4&level=surface&overlay=wind&product=ecmwf&menu=&message=true&marker=&calendar=now&pressure=&type=map&location=coordinates&detail=&metricWind=km%2Fh&metricTemp=%C2%B0C&radarRange=-1"
@@ -72,10 +65,15 @@ import "../../styles/prepping.css";
   <section id="prep-sky" data-prep-tool style="margin-top:2.5rem">
     <h2 id="night-sky-heading">Night sky — live</h2>
     <p style="font-size:0.9rem;color:var(--muted);margin-bottom:0.75rem">
-      The sky above you right now (allow location, or it defaults to Sydney).
+      The sky right now over Sydney, or over you if you use your location.
       Crux, the Centaurus pointers, Scorpius and Orion are drawn in — the stars
-      you actually navigate by.
+      you actually navigate by. Hold the chart overhead with its N pointing
+      north; east is then on the left.
     </p>
+    <div class="sm-controls">
+      <button id="sky-location" class="btn btn-ghost" type="button">Use my location</button>
+      <span id="sky-status" class="sm-status" role="status"></span>
+    </div>
     <div style="border-radius:10px;overflow:hidden;border:1px solid var(--rule);background:#040710">
       <canvas id="sky-canvas" style="display:block;width:100%;height:420px"></canvas>
     </div>

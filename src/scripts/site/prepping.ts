@@ -3,6 +3,7 @@
 // dynamic output written via textContent (never innerHTML of user/computed
 // data). Anything saved lives only in THIS browser (localStorage).
 import { mountCalcs, type CalcSpec } from "./calc";
+import { nearbyMessage, overpassQuery, parseOverpass, type Place } from "./prepping-model";
 
 // ── small DOM helpers ────────────────────────────────────────────────────────
 const mk = (tag: string, cls?: string, text?: string): HTMLElement => {
@@ -145,6 +146,11 @@ export function initPrepping(): void {
   nearby.append(nbStatus);
   root.append(nearby);
 
+  const offlineText = "You're offline. The map and nearby search need a connection.";
+  if (!navigator.onLine) nbStatus.textContent = offlineText;
+  window.addEventListener("offline", () => { nbStatus.textContent = offlineText; });
+  window.addEventListener("online", () => { if (nbStatus.textContent === offlineText) nbStatus.textContent = ""; });
+
   const POI: [string, string, string, string][] = [
     ["drinking_water", "Water", "amenity", "drinking_water"],
     ["toilets", "Toilets", "amenity", "toilets"],
@@ -157,6 +163,7 @@ export function initPrepping(): void {
   ];
 
   loadBtn.addEventListener("click", async () => {
+    if (!navigator.onLine) { nbStatus.textContent = offlineText; return; }
     loadBtn.disabled = true;
     loadBtn.textContent = "Loading map…";
     let L: any;
@@ -199,15 +206,14 @@ export function initPrepping(): void {
     });
     poiRow.append(locate);
 
-    async function overpass(k: string, v: string, lat: number, lon: number): Promise<any[]> {
-      const q = `[out:json][timeout:15];(node["${k}"="${v}"](around:2000,${lat},${lon}););out body;`;
+    async function overpass(k: string, v: string, lat: number, lon: number, label: string): Promise<Place[] | null> {
       try {
-        const r = await fetch("/api/poi/overpass", { method: "POST", body: q });
-        if (!r.ok) return [];
-        const data = await r.json();
-        return data.elements || [];
-      } catch { return []; }
+        const r = await fetch("/api/poi/overpass", { method: "POST", body: overpassQuery(k, v, lat, lon), signal: AbortSignal.timeout(35000) });
+        if (!r.ok) return null;
+        return parseOverpass(await r.json(), label);
+      } catch { return null; }
     }
+    const searches = new Map<string, number>();
 
     for (const [id, label, k, v] of POI) {
       const b = mk("button", "btn btn-ghost btn-sm") as HTMLButtonElement;
@@ -216,22 +222,31 @@ export function initPrepping(): void {
       b.addEventListener("click", async () => {
         const c = map.getCenter();
         const center = here ?? { lat: c.lat, lon: c.lng };
+        const search = (searches.get(id) ?? 0) + 1;
+        searches.set(id, search);
         if (active.has(id)) {
-          active.delete(id); b.style.borderColor = "";
+          active.delete(id); b.style.borderColor = ""; b.setAttribute("aria-pressed", "false");
           const lg = layers.get(id); if (lg) map.removeLayer(lg); layers.delete(id);
           return;
         }
-        active.add(id); b.style.borderColor = "var(--site-accent)";
+        if (!navigator.onLine) { nbStatus.textContent = offlineText; return; }
+        active.add(id); b.style.borderColor = "var(--site-accent)"; b.setAttribute("aria-pressed", "true");
         nbStatus.textContent = `Searching ${label.toLowerCase()}…`;
-        const els = await overpass(k, v, center.lat, center.lon);
+        const places = await overpass(k, v, center.lat, center.lon, label);
+        if (searches.get(id) !== search) return;
+        if (!places) {
+          active.delete(id); b.style.borderColor = ""; b.setAttribute("aria-pressed", "false");
+          nbStatus.textContent = navigator.onLine ? `${label} lookup failed. Try again.` : offlineText;
+          return;
+        }
         const lg = L.layerGroup();
-        for (const e of els) {
-          if (e.lat == null || e.lon == null) continue;
-          const name = (e.tags && (e.tags.name || e.tags.amenity || e.tags.shop)) || label;
-          L.circleMarker([e.lat, e.lon], { radius: 6, color: "#1f7a3d", fillColor: "#28a745", fillOpacity: 0.85 }).bindPopup(name).addTo(lg);
+        for (const e of places) {
+          const popup = document.createElement("span");
+          popup.textContent = e.name;
+          L.circleMarker([e.lat, e.lon], { radius: 6, color: "#1f7a3d", fillColor: "#28a745", fillOpacity: 0.85 }).bindPopup(popup).addTo(lg);
         }
         lg.addTo(map); layers.set(id, lg);
-        nbStatus.textContent = els.length ? `${els.length} ${label.toLowerCase()} within 2 km.` : `No ${label.toLowerCase()} found within 2 km.`;
+        nbStatus.textContent = nearbyMessage(label, places.length);
       });
       poiRow.append(b);
     }
