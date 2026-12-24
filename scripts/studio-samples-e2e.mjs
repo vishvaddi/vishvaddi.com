@@ -79,8 +79,11 @@ try {
   assert.deepEqual(sounds(await projectFile()), { pads: 1, clips: 1 })
   console.log('PASS older saves with embedded audio still open')
 
-  await page.waitForTimeout(600)
-  await page.evaluate(() => { const data = JSON.parse(localStorage.getItem('vv_studio_v2')); data.sampleKeys[0] = 's-gone'; const text = JSON.stringify(data); window.addEventListener('pagehide', () => localStorage.setItem('vv_studio_v2', text)) })
+  await page.locator('.wa-swing input').evaluate((el) => { el.value = '0.2'; el.dispatchEvent(new Event('input', { bubbles: true })) })
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('vv_studio_v2')).sampleKeys?.some(Boolean))
+  await saved()
+  console.log('PASS the first edit moves embedded audio into browser storage')
+  await page.evaluate(() => { const data = JSON.parse(localStorage.getItem('vv_studio_v2')); data.sampleKeys[data.sampleKeys.findIndex(Boolean)] = 's-gone'; const text = JSON.stringify(data); window.addEventListener('pagehide', () => localStorage.setItem('vv_studio_v2', text)) })
   await open()
   await page.waitForFunction(() => /MISSING/.test(document.querySelector('.wa-save-state')?.textContent ?? ''))
   assert.deepEqual(errors, [])
