@@ -210,7 +210,7 @@ test('browser form submissions preserve the origin for login and logout', async 
   } finally { await browser.close() }
 })
 
-test('service worker is public, caches only the offline page, retires old caches and falls back offline for navigations', async () => {
+test('service worker is public, installs only the offline page, retires old caches and falls back offline for navigations', async () => {
   const { env } = setup()
   assert.equal((await worker.fetch(request('/sw.js'), { ...env, SITE_PIN: undefined })).status, 200)
   const events = {}
@@ -222,36 +222,38 @@ test('service worker is public, caches only the offline page, retires old caches
   vm.runInNewContext(code, {
     self: {
       addEventListener: (name, callback) => { events[name] = callback },
+      location: { origin: 'https://vishvaddi.com' },
       skipWaiting: () => actions.push('skip'),
       registration: { unregister: async () => actions.push('unregister') },
       clients: { claim: async () => actions.push('claim') },
     },
+    URL, setTimeout, clearTimeout,
     // A service worker resolves relative URLs against its scope; Node's Request can't.
     Request: class { constructor(url, init) { this.url = url; this.init = init } },
     fetch: async () => { throw new TypeError('offline') },
     caches: {
       open: async (name) => ({ add: async (req) => added.push([name, req.url ?? String(req)]) }),
-      keys: async () => ['workbox-precache-v2', 'books', 'gutendex', 'user-work', 'offline-v1', 'offline-v2'],
+      keys: async () => ['workbox-precache-v2', 'books', 'gutendex', 'user-work', 'offline-v2', 'offline-v3', 'vv-tools-v0', 'vv-tools-v1'],
       delete: async (name) => deleted.push(name),
-      match: async (url, options) => (url === '/offline/' && options.cacheName === 'offline-v2' ? offline : undefined),
+      match: async (url, options) => (url === '/offline/' && options.cacheName === 'offline-v3' ? offline : undefined),
     },
   })
   let pending = Promise.resolve()
   events.install({ waitUntil: (promise) => { pending = promise } })
   await pending
   assert.equal(added.length, 1)
-  assert.equal(added[0][0], 'offline-v2')
+  assert.equal(added[0][0], 'offline-v3')
   assert.match(added[0][1], /\/offline\/$/)
   events.activate({ waitUntil: (promise) => { pending = promise } })
   await pending
-  assert.deepEqual(deleted, ['workbox-precache-v2', 'books', 'gutendex', 'offline-v1'], 'user caches kept, old offline cache retired')
+  assert.deepEqual(deleted, ['workbox-precache-v2', 'books', 'gutendex', 'offline-v2', 'vv-tools-v0'], 'user caches kept, old offline caches retired')
   assert.deepEqual(actions, ['skip', 'claim'], 'no longer unregisters itself')
 
   let navResponse
-  events.fetch({ request: { mode: 'navigate' }, respondWith: (promise) => { navResponse = promise } })
+  events.fetch({ request: { mode: 'navigate', url: 'https://vishvaddi.com/money/' }, respondWith: (promise) => { navResponse = promise } })
   assert.equal(await navResponse, offline)
   let assetResponse = 'untouched'
-  events.fetch({ request: { mode: 'no-cors' }, respondWith: (promise) => { assetResponse = promise } })
+  events.fetch({ request: { mode: 'no-cors', url: 'https://vishvaddi.com/api/fx' }, respondWith: (promise) => { assetResponse = promise } })
   assert.equal(assetResponse, 'untouched', 'non-navigation requests go straight to the network')
 
   const config = await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8')

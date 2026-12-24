@@ -277,6 +277,7 @@ const updatedFmt = updatedDate
     </main>
     {!immersive && <footer>
       <hr />
+      <p id="offline-note" role="status" style="font-size: 0.875rem; color: var(--muted);" hidden></p>
       {updatedFmt && (
         <p style="font-size: 0.875rem; color: var(--muted);">
           Last updated {updatedFmt}.

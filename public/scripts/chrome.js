@@ -87,10 +87,36 @@
     });
   });
 
-  // public/sw.js only serves an offline page for failed navigations (needed by the
-  // Play Store app); it caches nothing else.
+  // public/sw.js serves an offline page for failed navigations, plus saved copies of
+  // Site Tools and Prepping. Only a visit to one of those starts the download.
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function () {});
+    var offlineNote = document.getElementById("offline-note");
+    var usesOffline = /^\/(site|prepping)(\/|$)/.test(location.pathname);
+    var saveData = navigator.connection && navigator.connection.saveData;
+    if (offlineNote && usesOffline) {
+      var showOffline = function () {
+        offlineNote.hidden = false;
+        offlineNote.textContent = "Offline: using the copy saved on this device.";
+      };
+      if (navigator.onLine === false) showOffline();
+      window.addEventListener("offline", showOffline);
+      window.addEventListener("online", function () { offlineNote.hidden = true; });
+      navigator.serviceWorker.addEventListener("message", function (event) {
+        if (!event.data || event.data.type !== "tools-saved" || !event.data.done || navigator.onLine === false) return;
+        offlineNote.hidden = false;
+        offlineNote.textContent = "Site Tools and Prepping are saved for offline use.";
+      });
+    }
+    if (usesOffline && !saveData && navigator.onLine !== false) {
+      window.addEventListener("load", function () {
+        setTimeout(function () {
+          navigator.serviceWorker.ready.then(function (registration) {
+            if (registration.active) registration.active.postMessage("save-tools");
+          });
+        }, 1500);
+      });
+    }
   }
   // Inside the Play Store app (Trusted Web Activity) the referrer is android-app://;
   // remember it for the session so Pro checkout can stay out of the app.

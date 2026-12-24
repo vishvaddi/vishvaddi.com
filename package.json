@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/optimize-og.mjs",
+    "build": "astro build && node scripts/optimize-og.mjs && node --experimental-strip-types scripts/build-offline-manifest.mjs",
     "deploy": "npm run build && wrangler deploy",
     "check": "astro check",
     "test:release-gate": "node --test scripts/release-check.test.mjs",
