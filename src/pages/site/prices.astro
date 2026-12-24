@@ -44,7 +44,7 @@ import "../../styles/site.css";
 
     <div class="pr-summary" id="pr-summary"></div>
     <canvas id="pr-chart" class="pr-chart" width="900" height="340"></canvas>
-    <p class="pr-status" id="pr-status"></p>
+    <p class="pr-status" id="pr-status" role="status"></p>
 
     <ToolIntro href="/site/prices" />
     <p class="note-foot">
@@ -151,8 +151,8 @@ import "../../styles/site.css";
     .pr-summary { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin: 0.5rem 0 0.75rem; min-height: 2rem; }
     .pr-price { font-family: var(--font-mono); font-size: 1.8rem; font-weight: 800; }
     .pr-change { font-weight: 600; }
-    .pr-change.up { color: #1f9d4d; }
-    .pr-change.down { color: #c0392b; }
+    .pr-change.up { color: var(--site-accent); }
+    .pr-change.down { color: var(--accent); }
     .pr-chart { width: 100%; height: auto; aspect-ratio: 900 / 340; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--code-bg); }
     .pr-status { color: var(--muted); font-size: 0.9rem; min-height: 1.2em; margin-top: 0.5rem; }
   </style>

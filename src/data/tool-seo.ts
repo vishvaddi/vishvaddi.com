@@ -74,7 +74,7 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
     metaDescription: 'Free quantity calculators by trade — paint, tiles, plasterboard, concrete, footings, timber and roofing — with practical waste allowances.',
     intro: 'Material Calculators works out practical quantities by trade — paint coverage, tile counts, plasterboard sheets, concrete and footing volumes, timber board feet and roofing quantities — each with a sensible waste allowance built in. Pick a trade tab and the figures update as you type.',
     howTo: [
-      'Choose a trade tab, e.g. Paint, Tiles or Concrete.',
+      'Choose a trade tab, e.g. Painting & coatings, Tiling or Concrete & formwork.',
       'Enter your dimensions or area — figures update live.',
       'Check the waste allowance applied and adjust it if your job needs more.',
       'Print the page to PDF to keep a copy of the quantities.',
@@ -92,7 +92,7 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
     metaDescription: 'Free setout maths for the field — feet-inch fractions, square check, trig, stairs, rafters, mitres and volumes. Updates as you type.',
     intro: 'Geometry & Setout is a set of construction-master style calculators for setting out in the field — feet-inch-fraction and metric dimensions, square checks, trig and triangle solving, circles and arcs, stair and rafter geometry, and compound mitres. Choose a section and the maths updates as you type.',
     howTo: [
-      'Pick a section from the tabs, e.g. Setout, Stairs or Rafters.',
+      'Pick a section from the tabs, e.g. Setout, Stairs or Roof & rafters.',
       'Enter your known dimensions in feet-inches or metric.',
       'Read the calculated results, angles or cutting lines instantly.',
       'Switch sections for a different calculation without losing your inputs.',
@@ -101,23 +101,23 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
       { q: 'Is it free?', a: 'Yes — every section here is free, with no limits.' },
       { q: 'Is this a substitute for engineering sign-off?', a: "No — it's a fast field calculator; structural decisions still need an engineer where required." },
       { q: 'Does it upload anything?', a: 'No — all maths runs locally in your browser.' },
-      { q: 'What sections does it cover?', a: 'Setout dimensions, square check, trig and triangles, circles and arcs, stairs, rafters, compound mitres and volumes.' },
+      { q: 'What sections does it cover?', a: 'Setout, Dimensions, Triangles, Trig, Circles & solids, Falls & grades, Stairs, Roof & rafters, Angles & cuts, and Areas & volumes.' },
     ],
     keywords: ['construction master calculator', 'rafter angle calculator', 'stair calculator australia', 'feet inch calculator', 'setout calculator', 'roof pitch calculator'],
   },
   '/site/rate': {
     metaTitle: 'Rate Builder — build unit rates free (Australia)',
-    metaDescription: 'Build an auditable unit rate from material, labour, plant and margin, line by line. Save your rates locally.',
-    intro: "Rate Builder lets you construct a unit rate from its components — material, labour, plant and margin — one line at a time, so the final number is auditable rather than a guess. It's aimed at estimators who need to show how a rate was built, not just what it costs.",
+    metaDescription: 'Build an auditable unit rate from material, labour, plant and markup, line by line. Save your rates locally.',
+    intro: "Rate Builder lets you construct a unit rate from its components — material, labour, plant and markup — one line at a time, so the final number is auditable rather than a guess. It's aimed at estimators who need to show how a rate was built, not just what it costs.",
     howTo: [
       "Name the rate, e.g. 'Install 100x100 SHS bracket'.",
       'Add a line for each cost component and choose its type (material, labour, plant).',
       'Set the quantity and unit cost for each line.',
-      'Add your margin — the rate builds up automatically as you go.',
+      'Add your markup — the rate builds up automatically as you go.',
     ],
     faq: [
       { q: 'Is Rate Builder free?', a: 'Yes, building and viewing rates is free and unlimited.' },
-      { q: 'Does exporting cost anything?', a: 'No — building, saving and emailing your rates are all free.' },
+      { q: 'Does exporting cost anything?', a: 'No — building, saving, copying and emailing your rates are all free.' },
       { q: 'Where are my saved rates stored?', a: 'Locally in your browser — nothing is uploaded unless you turn on sync as a Pro customer.' },
       { q: 'Does it come pre-loaded with rates?', a: 'No — no rates ship with the tool; every rate is one you build yourself.' },
     ],
@@ -125,12 +125,12 @@ export const TOOL_SEO: Record<string, ToolSeo> = {
   },
   '/site/charge-rate': {
     metaTitle: 'Charge-Out Rate Calculator — sole trader (AU)',
-    metaDescription: 'Work out your hourly charge-out rate from wage, super, overheads, billable hours and margin — free, for Australian sole traders and subbies.',
-    intro: "This calculator works out the hourly rate an Australian sole trader or subbie actually needs to charge — starting from the wage you want, then adding super, overheads and unbilled time before your margin. It's built to stop \"charging your wage\" as your rate, which is a fast way to go broke.",
+    metaDescription: 'Work out your hourly charge-out rate from wage, super, overheads, billable hours and markup — free, for Australian sole traders and subbies.',
+    intro: "This calculator works out the hourly rate an Australian sole trader or subbie actually needs to charge — starting from the wage you want, then adding super, overheads and unbilled time before your markup. It's built to stop \"charging your wage\" as your rate, which is a fast way to go broke.",
     howTo: [
       'Enter the annual wage you want to end up with.',
       'Add superannuation, overheads and expected billable hours.',
-      'Add your margin on top of the break-even figure.',
+      'Add your markup on top of the break-even figure.',
       'Read the calculated hourly charge-out rate.',
     ],
     faq: [

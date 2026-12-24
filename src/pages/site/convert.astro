@@ -27,7 +27,12 @@ import "../../styles/site.css";
       <button type="button" class="btn btn-ghost conv-swap" id="swap" aria-label="Swap units">⇄</button>
       <div class="field"><label for="to">To</label><select id="to"></select></div>
     </div>
-    <div class="conv-out" id="out" aria-live="polite"></div>
+    <div class="conv-out" id="out" role="status"></div>
+    <div class="btn-row no-print">
+      <button type="button" class="btn" id="copy-result">Copy result</button>
+      <button type="button" class="btn btn-ghost" id="copy-link">Copy link</button>
+      <button type="button" class="btn btn-ghost" id="reset">Reset</button>
+    </div>
 
     <ToolIntro href="/site/convert" />
     <p class="note-foot"><a href="/site">← all tools</a></p>

@@ -3,6 +3,7 @@
 // XSS-safe.
 import { evaluate, formatResult as fmt } from "./calc-engine";
 import { tickText } from "./tick";
+import { autosave, copyText, showUndo } from "./ux";
 
 export function initCalculator() {
   const g = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -17,6 +18,10 @@ export function initCalculator() {
   const vars: Record<string, number> = {};
   const recallable: string[] = [];
   let recallIdx = -1;
+  type Row = [expr: string, out: string, ok: boolean];
+  interface State { rows: Row[]; vars: Record<string, number>; recall: string[]; draft: string }
+  let rows: Row[] = [];
+  const auto = autosave<State>("calc_history", () => ({ rows, vars: { ...vars }, recall: recallable.slice(0, 100), draft: input.value }));
 
   const setMode = () => { if (modeBtn) modeBtn.textContent = deg ? "DEG" : "RAD"; };
   setMode();
@@ -39,6 +44,11 @@ export function initCalculator() {
   };
 
   const addHistory = (expr: string, out: string, ok: boolean) => {
+    rows = [...rows, [expr, out, ok] as Row].slice(-100);
+    drawRow(expr, out, ok);
+  };
+
+  const drawRow = (expr: string, out: string, ok: boolean) => {
     const row = document.createElement("div");
     row.className = "calc-row" + (ok ? "" : " err");
     const e = document.createElement("button");
@@ -54,11 +64,7 @@ export function initCalculator() {
     if (ok) {
       r.title = "Click to copy result";
       r.addEventListener("click", () => {
-        const val = out.replace(/^.*=\s*/, "");
-        if (navigator.clipboard) navigator.clipboard.writeText(val).catch(() => {});
-        const prev = r.textContent;
-        r.textContent = "copied ✓";
-        setTimeout(() => { r.textContent = prev; }, 800);
+        void copyText(out.replace(/^.*=\s*/, ""));
       });
     }
     row.append(e, r);
@@ -89,6 +95,19 @@ export function initCalculator() {
     } catch (err) {
       addHistory(src, (err as Error).message, false);
     }
+    auto.saveNow();
+  };
+
+  const load = (state: State) => {
+    rows = state.rows;
+    for (const k of Object.keys(vars)) delete vars[k];
+    Object.assign(vars, state.vars);
+    recallable.splice(0, recallable.length, ...state.recall);
+    recallIdx = -1;
+    input.value = state.draft;
+    hist.textContent = "";
+    for (const [expr, out, ok] of rows) drawRow(expr, out, ok);
+    renderVars();
   };
 
   input.addEventListener("keydown", (e) => {
@@ -109,13 +128,18 @@ export function initCalculator() {
   });
 
   clearBtn?.addEventListener("click", () => {
-    hist.textContent = "";
-    for (const k of Object.keys(vars)) delete vars[k];
-    recallable.length = 0;
-    recallIdx = -1;
-    renderVars();
+    if (!rows.length && !Object.keys(vars).length) return;
+    const before: State = { rows, vars: { ...vars }, recall: [...recallable], draft: input.value };
+    load({ rows: [], vars: {}, recall: [], draft: input.value });
+    auto.saveNow();
+    showUndo("Calculator cleared.", () => { load(before); auto.saveNow(); });
     input.focus();
   });
+
+  document.getElementById("calc-copy")?.addEventListener("click", () => {
+    void copyText(["Calculator", ...rows.filter(([, , ok]) => ok).map(([expr, out]) => `${expr}  ${out}`)].join("\n"));
+  });
+  input.addEventListener("input", auto.schedule);
 
   // Physical keypad.
   const pad = document.getElementById("calc-pad");
@@ -124,11 +148,13 @@ export function initCalculator() {
     if (t.tagName !== "BUTTON") return;
     const act = t.getAttribute("data-act");
     const ins = t.getAttribute("data-ins");
+    auto.schedule();
     if (act === "eq") { run(); return; }
     if (act === "clear") { input.value = ""; input.focus(); return; }
     if (act === "back") { input.value = input.value.slice(0, -1); input.focus(); return; }
     if (ins !== null) insertAtCursor(ins);
   });
 
+  if (auto.saved) load(auto.saved);
   input.focus();
 }

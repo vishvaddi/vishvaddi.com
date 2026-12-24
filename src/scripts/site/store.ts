@@ -19,7 +19,7 @@ export interface SyncState {
 export interface Store<T> {
   readonly key: string;
   get(): T;
-  set(data: T): void;
+  set(data: T): boolean;
   update(fn: (data: T) => T | void): T;
   subscribe(fn: (data: T) => void): () => void;
   exportJson(): string;
@@ -46,8 +46,38 @@ function readLocal<T>(key: string, version: number, fallback: () => T, migrate?:
   }
 }
 
-function writeLocal<T>(key: string, version: number, data: T): void {
-  try { localStorage.setItem(LOCAL_PREFIX + key, JSON.stringify({ version, data })); } catch { /* quota or private mode */ }
+export const SAVE_FAILED = "Couldn't save on this device (storage full or private browsing). Copy or export your work before you leave.";
+const unsaved = new Set<string>();
+
+function paintSaveFailure(): void {
+  if (typeof document === "undefined") return;
+  let bar = document.getElementById("vv-save-failed");
+  if (!unsaved.size) { bar?.remove(); return; }
+  if (bar) return;
+  bar = document.createElement("div");
+  bar.id = "vv-save-failed";
+  bar.className = "vv-save-failed no-print";
+  bar.setAttribute("role", "status");
+  const text = document.createElement("span");
+  text.textContent = SAVE_FAILED;
+  const close = document.createElement("button");
+  close.type = "button";
+  close.textContent = "×";
+  close.setAttribute("aria-label", "Dismiss");
+  close.addEventListener("click", () => bar!.remove());
+  bar.append(text, close);
+  document.body.append(bar);
+}
+
+export function writeKey(key: string, value: string): boolean {
+  let ok = true;
+  try { localStorage.setItem(key, value); unsaved.delete(key); } catch { unsaved.add(key); ok = false; }
+  paintSaveFailure();
+  return ok;
+}
+
+function writeLocal<T>(key: string, version: number, data: T): boolean {
+  return writeKey(LOCAL_PREFIX + key, JSON.stringify({ version, data }));
 }
 
 function readSync(key: string): SyncState {
@@ -76,10 +106,11 @@ export function createStore<T>(options: {
   let pushTimer: number | undefined;
 
   const notify = () => listeners.forEach((fn) => fn(data));
-  const persist = () => {
-    writeLocal(key, version, data);
+  const persist = (): boolean => {
+    const ok = writeLocal(key, version, data);
     notify();
     if (syncState.enabled) schedulePush();
+    return ok;
   };
 
   function schedulePush(): void {
@@ -143,7 +174,7 @@ export function createStore<T>(options: {
   const store: Store<T> = {
     key,
     get: () => data,
-    set(next) { data = next; persist(); },
+    set(next) { data = next; return persist(); },
     update(fn) {
       const result = fn(data);
       if (result !== undefined) data = result;

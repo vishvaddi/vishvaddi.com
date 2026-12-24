@@ -23,7 +23,7 @@ import "../../styles/site.css";
 
     <div class="np-wrap">
       <div id="pad-overlay" class="np-overlay" aria-hidden="true"></div>
-      <textarea id="pad-input" class="np-input" spellcheck="false" autocapitalize="off"></textarea>
+      <textarea id="pad-input" aria-label="Calculation notepad" class="np-input" spellcheck="false" autocapitalize="off"></textarea>
     </div>
 
     <div id="pad-confirm" class="pad-confirm no-print" hidden>
@@ -33,7 +33,7 @@ import "../../styles/site.css";
     </div>
 
     <div class="btn-row no-print" id="pad-actions">
-      <button type="button" class="btn" id="pad-copy-results">Copy results</button>
+      <button type="button" class="btn" id="pad-copy-results">Copy result</button>
       <button type="button" class="btn btn-ghost" id="pad-copy-table">Copy table</button>
       <button type="button" class="btn btn-ghost" id="pad-copy-link">Copy link</button>
       <button type="button" class="btn btn-ghost" id="pad-print">Print</button>
@@ -67,7 +67,7 @@ import "../../styles/site.css";
       <p><code>date + 10 wd</code> (or <code>10 working days</code> / <code>10 business days</code>) — add working days, skipping weekends</p>
       <p><code>date2 - date1</code> — days between two dates; add <code>in wd</code> to count working days instead</p>
       <p>Alt+click a line to insert <code>line N</code> at your caret</p>
-      <p>Copy results includes each line's answer inline; Copy table copies a two-column TSV (line, result) that pastes straight into a spreadsheet</p>
+      <p>Copy result includes each line's answer inline; Copy table copies a two-column TSV (line, result) that pastes straight into a spreadsheet</p>
       <p>"Start from…" loads a starter pad — feature wall, labour day rate, GST check or programme dates</p>
     </details>
 

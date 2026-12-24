@@ -44,16 +44,17 @@ import "../../styles/site.css";
       <button type="button" class="btn btn-ghost btn-sm" id="previous-discard">Discard previous lists</button>
     </p>
 
-    <div id="out" class="result" aria-live="polite"></div>
+    <div id="out" class="result" role="status"></div>
 
     <div id="actions" class="btn-row no-print" hidden>
-      <button type="button" class="btn" id="save-pdf">Save as PDF</button>
+      <button type="button" class="btn" id="copy-result">Copy result</button>
+      <button type="button" class="btn btn-ghost" id="copy">Copy link</button>
+      <button type="button" class="btn btn-ghost" id="save-pdf">Print</button>
       <button type="button" class="btn btn-ghost" id="save-project">Export project</button>
       <button type="button" class="btn btn-ghost" id="load-project">Import project</button>
       <button type="button" class="btn btn-ghost" id="export-csv">Export CSV</button>
-      <button type="button" class="btn btn-ghost" id="copy">Copy share link</button>
-      <span id="copied" style="align-self:center;font-size:0.85rem;color:var(--muted)" hidden>Link copied ✓</span>
     </div>
+    <div class="btn-row no-print"><button type="button" class="btn btn-ghost" id="reset">Reset</button></div>
 
     <p class="note-foot">Estimates only — check grain and cut order before you cut. <a href="/site">← all tools</a></p>
   </div>
@@ -64,6 +65,8 @@ import "../../styles/site.css";
     import { tickText } from "../../scripts/site/tick";
     import { auFmt } from "../../scripts/site/calc";
     import { brandedExport } from "../../scripts/site/export-brand";
+    import { writeKey } from "../../scripts/site/store";
+    import { copyText, dismissUndo, removeRow, showUndo, snapshotForm, tieRows, watchFields } from "../../scripts/site/ux";
 
     const NS = "http://www.w3.org/2000/svg";
     const q = <T extends Element>(s: string, r: ParentNode = document) => r.querySelector(s) as T | null;
@@ -94,7 +97,7 @@ import "../../styles/site.css";
       q<HTMLInputElement>(".s-name", row)!.value = name; q<HTMLInputElement>(".s-w", row)!.value = w;
       q<HTMLInputElement>(".s-h", row)!.value = h; q<HTMLInputElement>(".s-q", row)!.value = qty;
       q<HTMLInputElement>(".s-mat", row)!.value = material; q<HTMLInputElement>(".s-cost", row)!.value = cost;
-      q<HTMLButtonElement>(".s-del", row)!.addEventListener("click", () => { row.remove(); compute(); });
+      q<HTMLButtonElement>(".s-del", row)!.addEventListener("click", () => removeRow(row, "Stock size removed.", compute, q("#form")));
       row.addEventListener("input", compute); stockRowsEl.appendChild(row);
     }
 
@@ -118,7 +121,7 @@ import "../../styles/site.css";
       q<HTMLInputElement>(".r-mat", row)!.value = material;
       q<HTMLInputElement>(".r-edge", row)!.value = edge;
       q<HTMLInputElement>(".r-grain", row)!.checked = grain;
-      q<HTMLButtonElement>(".r-del", row)!.addEventListener("click", () => { row.remove(); compute(); });
+      q<HTMLButtonElement>(".r-del", row)!.addEventListener("click", () => removeRow(row, "Part removed.", compute, q("#form")));
       row.addEventListener("input", compute);
       rowsEl.appendChild(row);
     }
@@ -154,7 +157,7 @@ import "../../styles/site.css";
     });
 
     function syncProject() {
-      try { localStorage.setItem(SAVE_KEY, JSON.stringify(projectState())); } catch { /* storage is optional */ }
+      writeKey(SAVE_KEY, JSON.stringify(projectState()));
     }
 
     function shareURL(): string {
@@ -211,6 +214,8 @@ import "../../styles/site.css";
     }
 
     function compute() {
+      tieRows(stockRowsEl, "Stock");
+      tieRows(rowsEl, "Part");
       const stocks = readStocks();
       const parts = readParts();
       syncProject();
@@ -284,10 +289,36 @@ import "../../styles/site.css";
       input.addEventListener("change", async () => { const file = input.files?.[0]; if (!file) return; try { applyState(JSON.parse(await file.text())); } catch { alert("That is not a valid Cut List project."); } });
       input.click();
     });
-    q<HTMLButtonElement>("#copy")!.addEventListener("click", async () => {
-      try { await navigator.clipboard.writeText(shareURL()); const c = q<HTMLElement>("#copied")!; c.hidden = false; setTimeout(() => (c.hidden = true), 1800); } catch { /* */ }
+    function summary(): string {
+      const project = projectState();
+      const res = optimise2d(project.parts, project.stocks, project.options);
+      const area = res.usedArea + res.wasteArea;
+      const size = (w: number, h: number) => `${auFmt(w)} × ${auFmt(h)} mm`;
+      const lines = [
+        `${project.name} (sheet cut list)`,
+        `Kerf: ${auFmt(project.options.kerf ?? 0)} mm | Edge trim: ${auFmt(project.options.trim ?? 0)} mm`,
+        `Result: ${res.sheets.length} sheet(s), ${area ? ((res.usedArea / area) * 100).toFixed(1) : "0.0"}% efficiency, ${auFmt(res.wasteArea / 1e6)} m² usable waste`,
+      ];
+      if (res.cost) lines.push(`Stock cost: ${res.cost.toLocaleString("en-AU", { style: "currency", currency: "AUD" })}`);
+      lines.push("", "Parts:", ...project.parts.map((p) => `${p.qty} × ${p.name} ${size(p.w, p.h)}${p.material ? `, ${p.material}` : ""}${p.edge ? `, edge ${p.edge}` : ""}`));
+      lines.push("", "Sheets:", ...res.sheets.map((s, i) => `${i + 1}. ${s.stock.name} ${size(s.stock.w, s.stock.h)}: ${s.parts.map((p: { name: string }) => p.name).join(", ")}`));
+      if (res.oversize.length) lines.push("", "Too big for any sheet: " + res.oversize.map((o) => `${o.name} ${size(o.w, o.h)}`).join(", "));
+      if (res.shortage.length) lines.push("", "Not enough stock: " + res.shortage.map((o) => `${o.name} ${size(o.w, o.h)}`).join(", "));
+      return lines.join("\n");
+    }
+    q<HTMLButtonElement>("#copy")!.addEventListener("click", () => void copyText(shareURL(), "Link copied."));
+    q<HTMLButtonElement>("#copy-result")!.addEventListener("click", () => void copyText(summary()));
+    q<HTMLButtonElement>("#reset")!.addEventListener("click", () => {
+      const restore = snapshotForm(q<HTMLFormElement>("#form")!, [stockRowsEl, rowsEl]);
+      applyState(DEFAULT_STATE);
+      showUndo("Cut list reset.", () => { restore(); compute(); }, { watch: q("#form") });
     });
 
+    const DEFAULT_STATE = { name: "Joinery cut list", stocks: [{ name: "2400 × 1200", w: 2400, h: 1200, qty: 0, material: "18 mm white MDF", cost: 0 }], parts: [
+      { name: "Door", w: 597, h: 720, qty: 4, material: "18 mm white MDF", grain: true, edge: "T,R,B,L" },
+      { name: "Shelf", w: 564, h: 300, qty: 8, material: "18 mm white MDF", edge: "F" },
+      { name: "Side", w: 300, h: 720, qty: 6, material: "18 mm white MDF", grain: true, edge: "F" },
+    ], options: { kerf: 3, trim: 10, allowRotate: true, strategy: "balanced" } };
     const SAVE_KEY = "vv_cutlist_2d_v2";
     const PREVIOUS_KEY = SAVE_KEY + "_previous";
     const readPrevious = (): string[] => {
@@ -325,6 +356,7 @@ import "../../styles/site.css";
 
     function applyState(state: any) {
       if (!state || !Array.isArray(state.stocks) || !Array.isArray(state.parts)) throw new Error("bad project");
+      dismissUndo();
       stockRowsEl.textContent = ""; rowsEl.textContent = "";
       projectEl.value = String(state.name || "Cut list").slice(0, 80);
       state.stocks.forEach((stock: Stock2D) => addStock(stock.name, String(stock.w), String(stock.h), String(stock.qty ?? 0), stock.material ?? "", stock.cost ? String(stock.cost) : ""));
@@ -336,6 +368,7 @@ import "../../styles/site.css";
     }
 
     function init() {
+      watchFields();
       let state: any = null;
       const encoded = new URLSearchParams(location.search).get("d");
       if (encoded) try {
@@ -347,11 +380,7 @@ import "../../styles/site.css";
         state = null;
         try { state = JSON.parse(readSaved() || "null"); } catch { /* */ }
       }
-      if (!opened) applyState(state ?? { name: "Joinery cut list", stocks: [{ name: "2400 × 1200", w: 2400, h: 1200, qty: 0, material: "18 mm white MDF", cost: 0 }], parts: [
-        { name: "Door", w: 597, h: 720, qty: 4, material: "18 mm white MDF", grain: true, edge: "T,R,B,L" },
-        { name: "Shelf", w: 564, h: 300, qty: 8, material: "18 mm white MDF", edge: "F" },
-        { name: "Side", w: 300, h: 720, qty: 6, material: "18 mm white MDF", grain: true, edge: "F" },
-      ], options: { kerf: 3, trim: 10, allowRotate: true, strategy: "balanced" } });
+      if (!opened) applyState(state ?? DEFAULT_STATE);
       wirePrevious();
       [projectEl, kerfEl, trimEl].forEach((el) => el.addEventListener("input", compute));
       [rotEl, strategyEl].forEach((el) => el.addEventListener("change", compute));

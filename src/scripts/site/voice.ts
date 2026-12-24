@@ -1,4 +1,5 @@
 import { download } from "./calc";
+import { autosave, copyText, showUndo } from "./ux";
 
 // Live speech-to-text annotation + optional audio capture. The transcript and
 // audio stay on-device; note that the speech RECOGNITION (Web Speech API) is
@@ -21,11 +22,18 @@ export function initVoice() {
   let stream: MediaStream | null = null;
   const keepAudio = document.getElementById("keep-audio") as HTMLInputElement | null;
 
+  // Kept in this browser only: createStore never syncs a key that has no sync toggle.
+  const auto = autosave<string>("voice", () => ta.value, 400);
+  ta.value = auto.saved ?? "";
+  auto.baseline();
+  ta.addEventListener("input", auto.schedule);
+
   const append = (text: string) => {
     if (!text) return;
     const sep = ta.value && !/[\s]$/.test(ta.value) ? " " : "";
     ta.value += sep + text;
     ta.scrollTop = ta.scrollHeight;
+    auto.schedule();
   };
 
   function startSpeech() {
@@ -126,15 +134,19 @@ export function initVoice() {
     append((ta.value && !ta.value.endsWith("\n") ? "\n" : "") + `[${new Date().toLocaleTimeString("en-AU")}] `);
     ta.focus();
   });
-  document.getElementById("clear")?.addEventListener("click", () => { if (confirm("Clear the transcript?")) ta.value = ""; });
+  document.getElementById("clear")?.addEventListener("click", () => {
+    if (!ta.value) return;
+    const before = ta.value;
+    ta.value = "";
+    auto.saveNow();
+    showUndo("Transcript cleared.", () => { ta.value = before; auto.saveNow(); }, { watch: ta });
+  });
   document.getElementById("txt")?.addEventListener("click", () =>
     download(`voice-notes-${new Date().toISOString().slice(0, 10)}.txt`, URL.createObjectURL(new Blob([ta.value], { type: "text/plain" }))));
   document.getElementById("email")?.addEventListener("click", () => {
     location.href = `mailto:?subject=${encodeURIComponent("Voice notes")}&body=${encodeURIComponent(ta.value)}`;
   });
-  document.getElementById("copy")?.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(ta.value); } catch { /* */ }
-  });
+  document.getElementById("copy")?.addEventListener("click", () => void copyText(ta.value));
 
   const captureInput = document.getElementById("capture-files") as HTMLInputElement | null;
   const captureGallery = document.getElementById("capture-gallery");
@@ -154,6 +166,7 @@ export function initVoice() {
       const note = document.createElement("input");
       note.type = "text";
       note.placeholder = "What this photo shows";
+      note.setAttribute("aria-label", `Photo ${index + 1} description`);
       note.value = photo.note;
       note.addEventListener("input", () => { photo.note = note.value; });
       const remove = document.createElement("button");

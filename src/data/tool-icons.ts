@@ -52,7 +52,10 @@ export const TOOL_ICONS: Record<string, string> = {
   '/site/programme': svg(
     '<line x1="3.5" y1="6" x2="15" y2="6"/><line x1="3.5" y1="12" x2="19" y2="12"/><line x1="3.5" y1="18" x2="11" y2="18"/>'
   ),
-  '/site/cut-list': svg(
+  '/site/investment': svg(
+    '<line x1="3.5" y1="20" x2="20.5" y2="20"/><line x1="7" y1="20" x2="7" y2="15"/><line x1="12" y1="20" x2="12" y2="10"/><line x1="17" y1="20" x2="17" y2="4"/>'
+  ),
+  '/site/sheet': svg(
     '<circle cx="6.5" cy="6.5" r="2.5"/><circle cx="6.5" cy="17.5" r="2.5"/>' +
     '<line x1="8.5" y1="8.2" x2="20" y2="19"/><line x1="20" y1="5" x2="8.5" y2="15.8"/>'
   ),
@@ -146,5 +149,6 @@ export const TOOL_ICONS: Record<string, string> = {
   ),
 }
 
-// The Cut List catalogue entry opens the 2D sheet page; both URLs share the glyph.
-TOOL_ICONS['/site/sheet'] = TOOL_ICONS['/site/cut-list'];
+TOOL_ICONS['/site/cut-list'] = svg(
+  '<rect x="2.5" y="9" width="19" height="6" rx="1"/><line x1="9" y1="6" x2="9" y2="18"/><line x1="16" y1="6" x2="16" y2="18"/>'
+);

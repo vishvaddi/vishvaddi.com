@@ -22,7 +22,7 @@ import "../../styles/site.css";
 
     <section class="g-panel" data-tab="Level">
       <button type="button" class="btn" id="g-orient-enable">Enable tilt sensor</button>
-      <p class="g-status" id="g-orient-status"></p>
+      <p class="g-status" id="g-orient-status" role="status"></p>
       <div class="g-bull" id="g-bull" aria-hidden="true"><div class="g-bull-ring"></div><div class="g-bubble" id="g-bubble"></div><div class="g-cross-h"></div><div class="g-cross-v"></div></div>
       <div class="g-readout">
         <div><span id="g-x">0.0°</span><small>left–right</small></div>
@@ -35,7 +35,7 @@ import "../../styles/site.css";
 
     <section class="g-panel" data-tab="Angle" hidden>
       <button type="button" class="btn" id="g-angle-enable">Enable tilt sensor</button>
-      <p class="g-status" id="g-angle-status"></p>
+      <p class="g-status" id="g-angle-status" role="status"></p>
       <div class="g-angle-big" id="g-angle">0.0°</div>
       <p class="g-angle-sub" id="g-angle-sub">from horizontal</p>
       <p class="note-foot">Hold the phone flat against the surface, long edge along it. Reads tilt from horizontal (0°) up to vertical/plumb (90°).</p>
@@ -43,7 +43,7 @@ import "../../styles/site.css";
 
     <section class="g-panel" data-tab="Sound" hidden>
       <button type="button" class="btn" id="g-sound-enable">Enable microphone</button>
-      <p class="g-status" id="g-sound-status"></p>
+      <p class="g-status" id="g-sound-status" role="status"></p>
       <div class="g-sound-num"><span id="g-db">––</span> <small>dB (relative)</small></div>
       <div class="g-bar"><div class="g-bar-fill" id="g-bar"></div></div>
       <div class="g-sound-peak">Peak: <span id="g-peak">––</span> dB</div>
@@ -73,11 +73,11 @@ import "../../styles/site.css";
       position: relative; width: min(280px, 80vw); aspect-ratio: 1; margin: 1rem auto;
       border-radius: 50%; background: var(--code-bg); border: 2px solid var(--rule); overflow: hidden;
     }
-    .g-bull-ring { position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%,-50%); border: 2px solid var(--site-accent, #2c63d6); border-radius: 50%; opacity: 0.5; }
+    .g-bull-ring { position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; transform: translate(-50%,-50%); border: 2px solid var(--site-accent); border-radius: 50%; opacity: 0.5; }
     .g-cross-h { position: absolute; top: 50%; left: 0; right: 0; height: 1px; background: var(--rule); }
     .g-cross-v { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--rule); }
-    .g-bubble { position: absolute; top: 50%; left: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: var(--site-accent, #2c63d6); opacity: 0.85; transition: transform 0.06s linear; }
-    .g-bull.level .g-bubble { background: #1f9d4d; }
+    .g-bubble { position: absolute; top: 50%; left: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px; border-radius: 50%; background: var(--site-accent); opacity: 0.85; transition: transform 0.06s linear; }
+    .g-bull.level .g-bubble { background: var(--accent); }
 
     .g-readout { display: flex; gap: 2rem; justify-content: center; margin: 0.5rem 0 1rem; }
     .g-readout span { font-family: var(--font-mono); font-size: 1.6rem; font-weight: 700; display: block; }
@@ -89,7 +89,7 @@ import "../../styles/site.css";
     .g-sound-num { font-family: var(--font-mono); font-size: 2.6rem; font-weight: 800; margin: 1rem 0 0.5rem; }
     .g-sound-num small { font-size: 0.9rem; color: var(--muted); }
     .g-bar { height: 1.4rem; background: var(--code-bg); border: 1px solid var(--rule); border-radius: 999px; overflow: hidden; }
-    .g-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #1f9d4d, #d6892c 70%, #c0392b); transition: width 0.08s linear; }
+    .g-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--site-accent), var(--accent) 70%, var(--accent-dark)); transition: width 0.08s linear; }
     .g-sound-peak { margin: 0.6rem 0; color: var(--muted); }
     .g-sound-peak span { font-family: var(--font-mono); color: var(--fg); }
   </style>

@@ -1,4 +1,5 @@
 import { download } from "./calc";
+import { autosave, dismissUndo, showUndo } from "./ux";
 
 // Canvas sketchpad. Pointer (mouse/touch/stylus) drawing, fully client-side.
 export function initSketch() {
@@ -44,13 +45,42 @@ export function initSketch() {
     paintWhite();
     ctx!.drawImage(kept, 0, 0, kept.width / dpr, kept.height / dpr);
   }
+  // The sheet is saved as one PNG: line art compresses well and it restores exactly.
+  let hasMarks = false;
+  let loading = false;
+  const auto = autosave<{ png: string; dpr: number } | null>("sketch", () => {
+    if (!hasMarks) return null;
+    keep();
+    return { png: kept.toDataURL("image/png"), dpr: sheetSize().dpr };
+  }, 600);
+  function restoreSaved() {
+    const saved = auto.saved;
+    if (!saved?.png) return;
+    loading = true;
+    const image = new Image();
+    image.onload = () => {
+      const scale = sheetSize().dpr / (saved.dpr || 1);
+      kept = document.createElement("canvas");
+      kept.width = Math.round(image.width * scale);
+      kept.height = Math.round(image.height * scale);
+      kept.getContext("2d")!.drawImage(image, 0, 0, kept.width, kept.height);
+      hasMarks = true;
+      loading = false;
+      fit();
+    };
+    image.onerror = () => { loading = false; };
+    image.src = saved.png;
+  }
   const pos = (e: PointerEvent) => {
     const r = canvas!.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
 
   canvas.addEventListener("pointerdown", (e) => {
+    if (loading) return;
+    dismissUndo();
     drawing = true;
+    hasMarks = true;
     canvas.setPointerCapture(e.pointerId);
     const p = pos(e);
     lastX = p.x; lastY = p.y;
@@ -70,7 +100,7 @@ export function initSketch() {
     ctx.stroke();
     lastX = p.x; lastY = p.y;
   });
-  const end = () => { drawing = false; };
+  const end = () => { if (drawing) auto.schedule(); drawing = false; };
   canvas.addEventListener("pointerup", end);
   canvas.addEventListener("pointercancel", end);
 
@@ -90,7 +120,16 @@ export function initSketch() {
   const brush = document.getElementById("brush") as HTMLInputElement | null;
   brush?.addEventListener("input", () => { size = parseInt(brush.value, 10) || 3; });
   document.getElementById("eraser")?.addEventListener("click", () => setEraser(!erasing));
-  document.getElementById("clear")?.addEventListener("click", () => { if (confirm("Clear the sketch?")) { kept = document.createElement("canvas"); fit(); } });
+  document.getElementById("clear")?.addEventListener("click", () => {
+    if (!hasMarks || loading) return;
+    keep();
+    const before = kept;
+    kept = document.createElement("canvas");
+    hasMarks = false;
+    fit();
+    auto.saveNow();
+    showUndo("Sketch cleared.", () => { kept = before; hasMarks = true; fit(); auto.saveNow(); });
+  });
   document.getElementById("png")?.addEventListener("click", () => {
     canvas.toBlob((blob) => {
       if (blob) download(`sketch-${new Date().toISOString().slice(0, 10)}.png`, URL.createObjectURL(blob));
@@ -113,6 +152,7 @@ export function initSketch() {
   });
 
   fit();
+  restoreSaved();
   new ResizeObserver(() => {
     const { w, h } = sheetSize();
     if (!canvas.getBoundingClientRect().width || (w === canvas.width && h === canvas.height)) return;

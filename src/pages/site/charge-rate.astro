@@ -27,10 +27,11 @@ import "../../styles/site.css";
     </div>
 
     <div class="btn-row no-print">
-      <button type="button" class="btn" id="print">Save as PDF</button>
-      <button type="button" class="btn btn-ghost" id="email">Email to myself</button>
+      <button type="button" class="btn" id="copy-result">Copy result</button>
       <button type="button" class="btn btn-ghost" id="cr-copy-link">Copy link</button>
-      <span id="cr-copied" style="align-self:center;font-size:0.85rem;color:var(--muted)" hidden>Link copied ✓</span>
+      <button type="button" class="btn btn-ghost" id="print">Print</button>
+      <button type="button" class="btn btn-ghost" id="email">Email to myself</button>
+      <button type="button" class="btn btn-ghost" id="reset">Reset</button>
     </div>
     <ToolIntro href="/site/charge-rate" />
     <p class="note-foot">
@@ -43,6 +44,7 @@ import "../../styles/site.css";
     import { mountCalcs, wireActions, type CalcSpec } from "../../scripts/site/calc";
     import { marginFromMarkup } from "../../scripts/site/markup";
     import { brandedExport } from "../../scripts/site/export-brand";
+    import { copyText } from "../../scripts/site/ux";
 
     const f2 = (n: number) => n.toLocaleString("en-AU", { style: "currency", currency: "AUD" });
     const f0 = (n: number) => n.toLocaleString("en-AU", { maximumFractionDigits: 0 });
@@ -106,7 +108,7 @@ import "../../styles/site.css";
 
     const root = document.getElementById("calcs")!;
     mountCalcs(root, specs);
-    wireActions(root, "Charge-out rate", (run, anchor) => brandedExport("charge-rate-print", run, { anchor, print: true }));
+    const persisted = wireActions(root, "Charge-out rate", (run, anchor) => brandedExport("charge-rate-print", run, { anchor, print: true }), { persist: "charge_rate" });
 
     // Share-link state: every field of every calc, keyed by spec id — same
     // base64url-hash pattern as the notepad's Copy link (see notepad.ts).
@@ -184,13 +186,9 @@ import "../../styles/site.css";
     });
 
     const copyLinkBtn = document.getElementById("cr-copy-link");
-    const copiedEl = document.getElementById("cr-copied");
     copyLinkBtn?.addEventListener("click", async () => {
       const url = `${location.origin}${location.pathname}#${toBase64Url(JSON.stringify(buildState()))}`;
-      try {
-        await navigator.clipboard.writeText(url);
-        if (copiedEl) { copiedEl.hidden = false; setTimeout(() => { copiedEl.hidden = true; }, 1800); }
-      } catch { /* clipboard is optional */ }
+      await copyText(url, "Link copied.");
     });
 
     function applyHash(): void {
@@ -202,7 +200,7 @@ import "../../styles/site.css";
       const incoming = normalizeShared(raw);
       const current = JSON.stringify(buildState());
       if (current !== JSON.stringify(incoming)) {
-        askConfirm("Replace the current values with the ones from this link?", () => applyShared(incoming));
+        askConfirm("Replace the current values with the ones from this link?", () => { applyShared(incoming); persisted?.keep(); });
       } else {
         applyShared(incoming);
       }
