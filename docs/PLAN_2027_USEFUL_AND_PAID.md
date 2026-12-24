@@ -1,8 +1,10 @@
 # What next: useful first, then paid — 24/12/26
 
+**Decision, Vish 24/12/26: QuoteTools stays paused, so the quote-levelling test (money item 1) is parked.** Money work is therefore item 2, after the site is being found and tool use is counted.
+
 Status: proposal, nothing here is built. Follows `IMPROVEMENT_PLAN_2026-12-23.md`.
 
-**Short version.** The site needs people, not more features. The quickest honest route to a first dollar is offering to level subcontractor quotes for someone you already know. The website's job for the next quarter is to be found, be trusted and show which tools get used.
+**Short version.** The site needs people, not more features. The quickest route to a first dollar would be levelling subcontractor quotes for someone you already know, but that is parked. The website's job for the next quarter is to be found, be trusted and show which tools get used.
 
 ## What the numbers say
 
@@ -20,14 +22,14 @@ No evidence was found of anyone paying for this particular set of tools. Treat e
 
 ## Money, in order
 
-### 1. Quote levelling as a service (first dollar)
+### 1. Quote levelling as a service (PARKED 24/12/26)
 Offer: "Send me the scope and the quotes. You get back a one-page comparison showing gaps, exclusions and extras." Suggested test price A$150 a package.
 - **Helps:** small builders and estimators comparing trades late at night.
 - **Why this first:** it needs five messages, not traffic. The levelling logic exists in QuoteTools.
 - **May fail because:** free levelling tools exist (Plexa, Presuo), and quotes are confidential.
 - **Check before offering it:** your employment terms on outside work and on tools used at work. Use only invented sample data.
 - **Cheapest test (3 h):** one anonymised sample report, five people you know, one payment link. Two paid packages means continue. None after five clear asks means stop.
-- QuoteTools has been paused since 30/08, so this is your call to reopen. It is a service test, not more building.
+- QuoteTools has been paused since 30/08 and stays paused (Vish, 24/12/26). Do not reopen without a fresh decision.
 
 ### 2. Pro, repositioned (second)
 "No footer" is a weak reason to pay A$100 a year. People pay for looking professional to a client and for not retyping.
@@ -55,7 +57,7 @@ Studio gets fixes only. It is good, but nothing suggests it earns or gets found.
 | Weeks | Do | Decide |
 |---|---|---|
 | 1–2 | Deploy this work, then A. Ask two tradies to use one tool while you watch | Which tool do they reach for? |
-| 3–4 | The quote-levelling test: sample, five asks, payment link | Two paid: keep going. None: stop |
+| 3–4 | Split tool counts, then finish A. The quote-levelling test that sat here is parked | Which tools do strangers open? |
 | 5–6 | B, New South Wales first | |
 | 7–8 | C for one state, checked against the Act | |
 | 9–10 | Business name and logo on exports, if exports are being used | |
