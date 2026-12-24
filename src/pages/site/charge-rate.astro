@@ -6,7 +6,7 @@ import "../../styles/site.css";
 
 <Base
   title="Charge-Out Rate Calculator — sole trader (AU)"
-  description="Work out your hourly charge-out rate from wage, super, overheads, billable hours and margin — free, for Australian sole traders and subbies."
+  description="Work out your hourly charge-out rate from wage, super, overheads, billable hours and markup — free, for Australian sole traders and subbies."
   siteNav
 >
   <div class="blueprint tool">
@@ -14,7 +14,7 @@ import "../../styles/site.css";
     <h1>Charge-Out Rate Calculator</h1>
     <p>
       The hourly rate you need so the wage you want is left after super, overheads
-      and unbilled time — then your margin on top. Charging your "wage" as your
+      and unbilled time — then your markup on top. Charging your "wage" as your
       rate is the classic way to go broke.
     </p>
 
@@ -41,6 +41,7 @@ import "../../styles/site.css";
 
   <script>
     import { mountCalcs, wireActions, type CalcSpec } from "../../scripts/site/calc";
+    import { marginFromMarkup } from "../../scripts/site/markup";
     import { brandedExport } from "../../scripts/site/export-brand";
 
     const f2 = (n: number) => n.toLocaleString("en-AU", { style: "currency", currency: "AUD" });
@@ -50,15 +51,15 @@ import "../../styles/site.css";
       {
         id: "charge",
         title: "Charge-out rate",
-        blurb: "Your target wage, grossed up for super and overheads, divided by the hours you can actually bill — plus margin.",
+        blurb: "Your target wage, grossed up for super and overheads, divided by the hours you can actually bill — plus markup.",
         fields: [
-          { id: "wage", label: "Wage you want ($/yr, take-home target)", def: "90000", min: "0", step: "1000" },
-          { id: "super", label: "Super on top (%)", def: "11.5", min: "0", step: "0.5" },
+          { id: "wage", label: "Wage you want ($/yr, before tax)", def: "90000", min: "0", step: "1000" },
+          { id: "super", label: "Super on top (%)", def: "12", min: "0", step: "0.5" },
           { id: "oh", label: "Annual overheads ($) — insurance, vehicle, tools, phone, software", def: "20000", min: "0", step: "500" },
           { id: "weeks", label: "Weeks worked / year", def: "46", min: "1", step: "1" },
           { id: "days", label: "Days / week", def: "5", min: "1", step: "0.5" },
           { id: "billable", label: "Billable hours / day (the rest is quoting, travel, admin)", def: "6", min: "0.5", step: "0.5" },
-          { id: "margin", label: "Profit margin (%)", def: "15", min: "0", step: "1" },
+          { id: "margin", label: "Markup (%) — added on top of cost", def: "15", min: "0", step: "1" },
         ],
         compute: (v) => {
           const billableHrs = v.weeks * v.days * v.billable;
@@ -71,6 +72,7 @@ import "../../styles/site.css";
               [f2(charge) + " /hr", "charge-out rate (ex GST)"],
               [f2(charge * 1.1) + " /hr", "with 10% GST"],
               [f2(charge * v.billable) + " /day", "day rate (ex GST)"],
+              [marginFromMarkup(v.margin).toFixed(1) + " %", "equivalent margin (on price)"],
               [f2(breakeven) + " /hr", "break-even (no profit)"],
               [f0(billableHrs) + " hrs", "billable hours / year"],
               [f2(costBase), "total cost to cover / year"],
@@ -91,11 +93,10 @@ import "../../styles/site.css";
         ],
         compute: (v) => {
           const price = v.cost * (1 + v.markup / 100);
-          const margin = price > 0 ? ((price - v.cost) / price) * 100 : 0;
           return {
             rows: [
               [f2(price), "sell price"],
-              [margin.toFixed(1) + " %", "actual margin (on price)"],
+              [marginFromMarkup(v.markup).toFixed(1) + " %", "actual margin (on price)"],
               [f2(price - v.cost), "gross profit"],
             ],
           };

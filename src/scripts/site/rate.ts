@@ -1,5 +1,6 @@
 import { auFmt } from "./calc";
 import { tickText } from "./tick";
+import { marginFromMarkup } from "./markup";
 
 // Line-item rate build-up. Add as many lines as you like; pick each line's type
 // from a dropdown. No proprietary rates ship here; saved rates live only in
@@ -181,7 +182,7 @@ export function initRate() {
     if (!tiles) {
       out!.textContent = "";
       const subTile = stat("subtotal");
-      const marginTile = stat("margin");
+      const marginTile = stat("equivalent margin (on price)");
       const rateTile = stat("unit rate");
       const grid = document.createElement("div");
       grid.className = "stat-grid";
@@ -190,7 +191,7 @@ export function initRate() {
       tiles = { sub: subTile.n, margin: marginTile.n, rate: rateTile.n };
     }
     tickText(tiles.sub, "$" + auFmt(sub));
-    tickText(tiles.margin, auFmt(m) + "%");
+    tickText(tiles.margin, marginFromMarkup(m).toFixed(1) + "%");
     tickText(tiles.rate, "$" + auFmt(rate));
   }
 
