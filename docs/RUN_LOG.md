@@ -933,3 +933,9 @@ The auth page used `Referrer-Policy: no-referrer`, which makes Chromium send `Or
 - New suites in `release:check`: offline, prepping, site-tools-ux, studio-ux, studio-samples, both responsive suites and ten unit files.
 - Screenshots caught what the tests missed: Rate Builder's number boxes showed one digit on a phone. Fixed, and the sweep now fails any number box under 60 px.
 - Not deployed.
+
+## 2026-12-24 — Releases 1–5 deployed
+
+- Full `npm run release:check` exited 0 on the built branch; only docs changed after it. Merged fast-forward, pushed, deployed `b21428f` as version `53e78133-a0f3-4649-a7a5-521f741ed3be`.
+- Live: 13 routes return 200. Phone-size browser: Rate Builder keeps work over a refresh, super is 12%, Materials, Programme and Prepping open with no connection, `/money/` does not, no page errors.
+- QuoteTools stays paused (Vish), so the quote-levelling test in the forward plan is parked.

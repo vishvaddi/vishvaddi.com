@@ -1,6 +1,6 @@
 # Project State
 
-## 2026-12-24 — Releases 1–5 (built and tested on `feat/releases-1-5`, NOT deployed)
+## 2026-12-24 — Releases 1–5 (DEPLOYED 2026-12-24, master `b21428f`, Cloudflare version `53e78133-a0f3-4649-a7a5-521f741ed3be`)
 
 - **Site Tools:** markup label with equivalent margin, super 12%, pack rounding, opt-in public holidays and days off in Programme (2026–2028), calculator/geometry/cut list/Lattice fixes. Shared `src/scripts/site/ux.ts` gives autosave, undo, copy result, inline errors and a failed-save banner. Status colours are tokens (`--status-good/warn/bad`).
 - **Offline:** `sw.js` saves public Site Tools and Prepping pages from a build-time allowlist (`scripts/build-offline-manifest.mjs`) after a visit to /site or /prepping. Private pages, Studio and Lattice are never saved.
