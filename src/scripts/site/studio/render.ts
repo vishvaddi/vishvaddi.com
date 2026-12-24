@@ -15,6 +15,7 @@ import { el, btn, help, download, encodeWav, encodeMp3, dataUrlToBytes } from ".
 import { requirePro } from "../pro";
 import { ctx } from "./ctx";
 import { buildMidi } from "./midiexport";
+import { automationAt } from "./automation";
 
 export interface ProjectExport {
   panel: HTMLElement;
@@ -78,6 +79,7 @@ export function buildProjectExport(projects: { blank: () => Record<string, unkno
     const built = buildTracks(off, chain, (i) => trackGain[i].gain.value, mixState.synthLevel);
     const ot = built.tracks;
     const osg = built.synth; osg.gain.value = engine.synthGain!.gain.value;
+    let masterAutomated = false;
     for (let bar = 0; bar < bars; bar++) {
       const drumClip = arrangeSceneAt("drums", bar), padClip = arrangeSceneAt("pads", bar);
       const automationBlocks = mode === "song" ? ARRANGE_TRACKS.map((track) => blockAt(track, bar)).filter((block): block is NonNullable<typeof block> => block !== null) : [];
@@ -85,6 +87,16 @@ export function buildProjectExport(projects: { blank: () => Record<string, unkno
         const ramp = automationBlocks.flatMap((block) => block.automation ?? []).find((item) => item.lane === lane && item.param === param);
         return ramp ? ramp.from + (ramp.to - ramp.from) * progress : null;
       };
+      // Master ramps step on the transport grid like live playback, whether or not a synth note lands there.
+      const steps = Math.max(0, ...ARRANGE_TRACKS.map((track) => { const scene = arrangeSceneAt(track, bar); return scene === null ? 0 : patternLengths[scene]; })) || 16;
+      for (let step = 0; step < steps; step++) {
+        const when = barStarts[bar] + step * barDurations[bar] / steps;
+        const level = automationAt(automationBlocks, "master", "volume", bar, step, (scene) => patternLengths[scene]);
+        if (level !== null || masterAutomated) om.gain.setValueAtTime(level === null ? mixState.masterLevel : Math.max(0, Math.min(1, level)), when);
+        masterAutomated = level !== null;
+        const wet = automationAt(automationBlocks, "master", "reverb", bar, step, (scene) => patternLengths[scene]);
+        if (wet !== null) reverbWet.gain.setValueAtTime(rackState.devices.reverb ? Math.max(0, Math.min(1, wet)) : 0, when);
+      }
       if ((!onlyTrack || onlyTrack === "drums") && drumClip !== null) {
         // Mirrors playback.ts: each lane walks its own length at its own rate
         // across the bar. Glitch is deliberately NOT applied — an export has to
@@ -129,8 +141,6 @@ export function buildProjectExport(projects: { blank: () => Record<string, unkno
           if (cutoff !== null) patch.filter.cutoff = 60 * Math.pow(16000 / 60, Math.max(0, Math.min(1, cutoff)));
           if (volume !== null) patch.volume = Math.max(0, Math.min(1, volume));
           playNote(off, osg, patch, n.note, Math.min(127, n.accent ? Math.round(n.vel * 1.22) : n.vel), when, laneSd * n.len * 0.98);
-          const masterVolume = automated("master", "volume", progress); if (masterVolume !== null) om.gain.setValueAtTime(masterVolume, when);
-          const masterReverb = automated("master", "reverb", progress); if (masterReverb !== null && reverbWet) reverbWet.gain.setValueAtTime(masterReverb, when);
           });
         });
       }

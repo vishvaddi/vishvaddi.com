@@ -494,7 +494,7 @@ export function buildSession(): SessionView {
   });
   deleteSongBtn.addEventListener("click", () => { if (!songSel.value.startsWith("user:")) return; delete songs[songSel.value.slice(5)]; localStorage.setItem(songKey, JSON.stringify(songs)); refreshSongs(); });
   const slug = (): string => songState.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "song";
-  exportSongBtn.addEventListener("click", () => download(`vishamp-${slug()}.json`, new Blob([JSON.stringify({ format: "vishamp-song", version: 1, title: songState.title, song: projectState(false) }, null, 2)], { type: "application/json" })));
+  exportSongBtn.addEventListener("click", () => download(`vishamp-${slug()}.json`, new Blob([JSON.stringify({ format: "vishamp-song", version: 1, title: songState.title, song: projectState() }, null, 2)], { type: "application/json" })));
   importSongBtn.addEventListener("click", () => songInput.click());
   songInput.addEventListener("change", async () => {
     const file = songInput.files?.[0]; if (!file) return;
@@ -559,7 +559,7 @@ export function buildSession(): SessionView {
     if (moveFocus) (view === "arrange" ? composer : sessionGrid).focus({ preventScroll: true });
   };
   sessionGrid.tabIndex = 0;
-  arrangeViewBtn.addEventListener("click", () => showView("arrange", true)); sessionViewBtn.addEventListener("click", () => showView("session", true));
+  arrangeViewBtn.addEventListener("click", (event) => showView("arrange", event.detail > 0)); sessionViewBtn.addEventListener("click", (event) => showView("session", event.detail > 0));
   scenesBtn.addEventListener("click", () => { showAllScenes = !showAllScenes; localStorage.setItem("vv_studio_show_all_scenes", showAllScenes ? "1" : "0"); scenesBtn.textContent = showAllScenes ? "Compact scenes" : "All scenes"; paintSession(); });
   let captureArmed = false, captureOriginStep = 0;
   const capturePlaying = () => {
@@ -579,8 +579,19 @@ export function buildSession(): SessionView {
     else { capturePlaying(); launchStatus.textContent = "Capture committed"; }
   });
   window.addEventListener("vv-studio-clip-launch", () => { if (captureArmed) capturePlaying(); });
+  // Tab flips views only for a pointer user working in the view; hijacking it for keyboard users traps their focus.
+  let tabFlipsView = false;
+  window.addEventListener("pointerdown", (event) => {
+    const target = event.target as Element;
+    tabFlipsView = song.contains(target) && (sessionGrid.contains(target) || target === arrangeViewBtn || target === sessionViewBtn
+      || !target.closest("button, a, input, select, textarea, summary"));
+  }, true);
   window.addEventListener("keydown", (event) => {
-    if (event.key === "Tab" && !(event.target as HTMLElement)?.matches("input, textarea, select")) { event.preventDefault(); showView(currentView === "session" ? "arrange" : "session", true); }
+    if (event.key !== "Tab") return;
+    const target = event.target as Node;
+    const onView = target === document.body || target === composer || target === arrangeViewBtn || target === sessionViewBtn || sessionGrid.contains(target);
+    if (!tabFlipsView || !onView || !song.offsetParent || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) { tabFlipsView = false; return; }
+    event.preventDefault(); showView(currentView === "session" ? "arrange" : "session", true);
   });
   viewBar.append(arrangeViewBtn, sessionViewBtn, scenesBtn, el("span", "wa-toolbar-spacer"), quantizationSelect, captureBtn, statusRow);
   song.append(viewBar, sessionGrid, composer, clipInspector);

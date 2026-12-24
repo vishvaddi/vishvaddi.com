@@ -115,26 +115,39 @@ export function buildTutorial(t: TutorialTargets): { showTutorialStep: (index: n
   }
   help(browseHelpBtn, "Switch to a searchable reference covering every section, plus keyboard shortcuts.");
   help(takeTourBtn, "Switch back to the guided step-by-step tour.");
+  // Opens whatever hides a step's target; anything it opens as an overlay is put back before the next step.
+  const isShown = (node: HTMLElement): boolean => node.checkVisibility() && node.getBoundingClientRect().width > 0;
+  let reclose: Array<() => void> = [];
+  const restore = (): void => { reclose.splice(0).forEach((fn) => fn()); };
+  const find = (scope: Element | null, selector: string, label?: string): HTMLElement | undefined =>
+    Array.from(scope?.querySelectorAll<HTMLElement>(selector) ?? []).find((node) => !label || node.textContent?.trim() === label);
+  const toggle = (button: HTMLElement | undefined): void => { if (!button) return; button.click(); reclose.push(() => button.click()); };
+  const openTools = (target: HTMLElement): void => { if (!isShown(target)) toggle(find(transportBar, ".wa-transport-more")); };
   // workspace = nav-proxy index (layout.ts navButtons):
   // 0 BEAT/play · 1 BEAT/sample · 2 DRUMS · 3 SYNTH/notes · 4 SONG · 5 MIX · 6 SYNTH/patch · 7 DJ
-  const tutorialSteps: Array<{ workspace: number; target: HTMLElement; title: string; text: string }> = [
+  const tutorialSteps: Array<{ workspace: number; target: HTMLElement; title: string; text: string; open?: () => void }> = [
     { workspace: 0, target: padGrid, title: "Start in Beat", text: "Beat opens first with a playable kit. Finger-drum immediately, load a one-shot or chop a break, then open Drums when the groove needs detailed sequencing." },
     { workspace: 0, target: padGrid, title: "Play the pads", text: "Use the mouse, touch, computer keyboard or MIDI controller. Drop an audio file directly onto any pad to replace it." },
     { workspace: 1, target: selectedSampleEditor, title: "Shape the selected pad", text: "Sample keeps one-shot loading and the selected pad's trim, tune, filter, choke, reverse, loop and warp controls together." },
-    { workspace: 1, target: waveform, title: "Chop a break", text: "Load or record audio, choose equal, transient or manual slicing, then assign the slices to the active pad bank." },
+    { workspace: 1, target: waveform, title: "Chop a break", text: "Load or record audio, choose equal, transient or manual slicing, then assign the slices to the active pad bank.", open: () => find(waveform.closest(".wa-page-pads"), ".wa-sample-tabs button", "Chop")?.click() },
     { workspace: 2, target: beatGrid, title: "Program the drums", text: "Drums is the roomy FL-style sequencer: each sound has a row, time runs left to right and the selected lane's properties remain beside the grid." },
     { workspace: 3, target: pianoRoll, title: "Add musical parts", text: "Program synth notes in the piano roll or play them from the always-visible keys below. Drag a note to move it, its right edge to resize, or click without dragging to delete it." },
-    { workspace: 3, target: gridSel, title: "Grid & quantize", text: "Sets the snap resolution for the piano roll, and the beat-line grouping shown on the drum and pad grids. Coarser (1/4) locks notes to the beat; 1/16 allows free placement." },
-    { workspace: 6, target: presetRow, title: "The VV-1 synth", text: "The Patch view holds the full editor. Search or randomize a patch, or drag the envelope shape and watch the live waveform preview react. Simple view collapses the editor to the essentials — Advanced view reveals the full mod matrix." },
-    { workspace: 4, target: sessionGrid, title: "Launch clips and scenes", text: "Each column is a track and each row a scene. Launch single clips or a whole row — changes wait for the next bar so transitions stay in time." },
-    { workspace: 5, target: devicePanel, title: "Process the sound", text: "Use macros, groove controls and device bypass switches to shape the complete signal chain." },
+    { workspace: 3, target: gridSel, title: "Grid & quantize", text: "Sets the snap resolution for the piano roll, and the beat-line grouping shown on the drum and pad grids. Coarser (1/4) locks notes to the beat; 1/16 allows free placement.", open: () => { if (!isShown(gridSel)) find(gridSel.closest(".wa-page-synth"), ".wa-keyboard-toggle")?.click(); } },
+    { workspace: 6, target: presetRow, title: "The VV-1 synth", text: "The Patch view holds the full editor. Search or randomize a patch, or drag the envelope shape and watch the live waveform preview react. Simple view collapses the editor to the essentials — Advanced view reveals the full mod matrix.", open: () => {
+      const page = presetRow.closest(".wa-page-synth");
+      find(page, ".wa-property-tabs button", "Preset")?.click();
+      if (!isShown(presetRow)) toggle(find(page, ".wa-synth-properties-toggle"));
+    } },
+    { workspace: 4, target: sessionGrid, title: "Launch clips and scenes", text: "Each column is a track and each row a scene. Launch single clips or a whole row — changes wait for the next bar so transitions stay in time.", open: () => find(sessionGrid.parentElement, ".wa-song-viewbar button", "Clip launcher")?.click() },
+    { workspace: 5, target: devicePanel, title: "Process the sound", text: "Use macros, groove controls and device bypass switches to shape the complete signal chain.", open: () => { if (!isShown(devicePanel)) find(devicePanel.closest(".wa-page-mix"), ".wa-mix-tabs button", "Devices")?.click(); } },
     { workspace: 7, target: djPanel, title: "Mix local tracks", text: "The DJ mode is a real two-deck local mixer: load or drop audio, work the direct-drive platters, set cues and loops, match tempo, shape each deck with EQ and filter, then record the local mix. Browse Help has the full control reference." },
-    { workspace: 5, target: projectMenu, title: "Save and export", text: "Project and export live in the top-right menu. Save an editable project before rendering WAV, MP3 or stems." },
+    { workspace: 5, target: projectMenu, title: "Save and export", text: "Project and export live in the top-right menu. Save an editable project before rendering WAV, MP3 or stems.", open: () => openTools(projectMenu) },
     { workspace: 5, target: transportBar, title: "Transport stays available", text: "Playback, BPM and undo remain available everywhere; timing controls disclose only when needed. Space plays/stops; Ctrl+Z undoes." },
-    { workspace: 5, target: tutorialBtn, title: "Come back anytime", text: "This same button reopens things later — Browse Help (top of this card) is a searchable reference for every section plus the full keyboard-shortcut list, or replay this tour from the start." },
+    { workspace: 5, target: tutorialBtn, title: "Come back anytime", text: "This same button reopens things later — Browse Help (top of this card) is a searchable reference for every section plus the full keyboard-shortcut list, or replay this tour from the start.", open: () => openTools(tutorialBtn) },
   ];
   let tutorialIndex = 0, tutorialTarget: HTMLElement | null = null;
   function closeTutorial(): void {
+    restore();
     tutorial.hidden = true; tutorialTarget?.classList.remove("wa-tutorial-target"); tutorialTarget = null;
     localStorage.setItem("vv_studio_tutorial_seen", "1");
   }
@@ -142,9 +155,12 @@ export function buildTutorial(t: TutorialTargets): { showTutorialStep: (index: n
     setTutorialMode("tour");
     tutorialIndex = Math.max(0, Math.min(tutorialSteps.length - 1, index));
     const step = tutorialSteps[tutorialIndex];
+    restore();
     tutorialTarget?.classList.remove("wa-tutorial-target"); tabBtns[step.workspace].click();
-    tutorialTarget = step.target; tutorialTarget.classList.add("wa-tutorial-target");
-    tutorialTarget.scrollIntoView({ block: "center", behavior: "smooth" });
+    step.open?.();
+    tutorialTarget = isShown(step.target) ? step.target : null;
+    tutorialTarget?.classList.add("wa-tutorial-target");
+    tutorialTarget?.scrollIntoView({ block: "center", behavior: "smooth" });
     tutorialStep.textContent = `${tutorialIndex + 1} / ${tutorialSteps.length}`;
     tutorialTitle.textContent = step.title; tutorialText.textContent = step.text;
     tutorialPrev.disabled = tutorialIndex === 0;
@@ -152,6 +168,7 @@ export function buildTutorial(t: TutorialTargets): { showTutorialStep: (index: n
     tutorial.hidden = false;
   }
   function showHelpBrowse(): void {
+    restore();
     tutorialTarget?.classList.remove("wa-tutorial-target"); tutorialTarget = null;
     setTutorialMode("browse");
     tutorial.hidden = false;

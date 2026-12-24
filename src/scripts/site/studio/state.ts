@@ -94,6 +94,11 @@ export interface HistoryState {
   sampleData: Array<string | null>;
   padLayers?: PadLayer[][];
   padLayerMode?: PadLayerMode[];
+  dp?: DrumP[];
+  laneVoices?: LaneVoice[];
+  laneSends?: Array<{ echo: number; space: number; pan: number }>;
+  songLoop?: { on: boolean; startBar: number; endBar: number };
+  swing?: number;
   arrangement: Record<ArrangeTrackId, ArrangeBlock[]>;
   sections?: SongSection[];
   audioTracks?: AudioArrangeTrack[];

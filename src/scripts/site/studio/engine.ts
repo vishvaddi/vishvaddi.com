@@ -302,6 +302,10 @@ export function initReverb(wet: number): void {
   fx.reverb = wet;
   if (liveChain) liveChain.spaceWet.gain.value = rackState.devices.reverb ? wet : 0;
 }
+/** Song automation moves the live level only, so the project's own setting survives. null restores it. */
+export function automateReverb(wet: number | null): void {
+  if (liveChain) liveChain.spaceWet.gain.value = rackState.devices.reverb ? wet ?? fx.reverb : 0;
+}
 /** Kept for callers written against the old lazy-init API; the chain is eager now. */
 export function initDelay(): void { ac(); applyFxState(); }
 export function applyFxState(): void {

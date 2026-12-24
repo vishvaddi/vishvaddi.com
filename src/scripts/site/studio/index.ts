@@ -21,7 +21,8 @@ import * as engine from "./engine";
 import { playNote, LiveVoices, PRESETS, PRESET_CATEGORIES, TABLE_NAMES, MOD_SRCS, MOD_DESTS, sampleWaveform, noteToMidi, midiToNote } from "./vsynth";
 import type { ModSlot, VPatch } from "./vsynth";
 import {
-  saveAll, historyState, restoreHistory, projectState, loadAll, applyProject, pendingProjectStore,
+  saveAll, historyState, restoreHistory, projectState, loadAll, applyProject, pendingProjectStore, pruneUnusedSounds,
+  soundsReady,
 } from "./persistence";
 import {
   el, btn, help, sliderRow, download,
@@ -70,6 +71,8 @@ export async function initStudio(): Promise<void> {
   else if (hasSaved) loadAll();
   else applyProject(factorySong("USE YOUR HEART — INTERLUDE STUDY"));
   sampleData.forEach((data, r) => { if (data) void hydrateSample(r); });
+  await Promise.race([soundsReady, new Promise((resolve) => setTimeout(resolve, 2500))]);
+  setTimeout(pruneUnusedSounds, 10000);
 
   // ── Tooltips ── delegated hover/focus rendering of [data-help] — see tooltip.ts
   initTooltips();
@@ -165,7 +168,7 @@ export async function initStudio(): Promise<void> {
   bpmInput.type = "number"; bpmInput.min = "40"; bpmInput.max = "240"; bpmInput.value = String(transport.bpm); bpmInput.className = "wa-bpm";
   help(bpmInput, "Type an exact tempo, or use the – / + buttons.");
   const swingIn = document.createElement("input");
-  swingIn.type = "range"; swingIn.min = "0"; swingIn.max = "0.6"; swingIn.step = "0.02"; swingIn.value = "0"; swingIn.className = "wa-swing-in";
+  swingIn.type = "range"; swingIn.min = "0"; swingIn.max = "0.6"; swingIn.step = "0.02"; swingIn.value = String(transport.swing); swingIn.className = "wa-swing-in";
   const swingWrap = el("span", "wa-swing"); swingWrap.append(el("span", "wa-lbl", "Swing"), swingIn);
   const metroBtn = btn("Metro", "wa-btn-sm wa-metro"), songBtn = btn(transport.songMode ? "Song" : "Pattern", "wa-toggle");
   const countBtn = btn("Count-in", "wa-toggle");
@@ -409,6 +412,15 @@ export async function initStudio(): Promise<void> {
   // Exposed so library loads can apply a project in place instead of
   // restarting the page.
   ctx.refreshVisibleState = refreshVisibleState;
+  const reportMissingSounds = (): void => {
+    void soundsReady.then((missing) => {
+      if (!missing) return;
+      saveState.textContent = `${missing} SOUND${missing > 1 ? "S" : ""} MISSING`;
+      saveState.title = "This browser no longer has the audio for part of this project. Re-import it, or open a project file that includes it.";
+    });
+  };
+  window.addEventListener("vv-studio-sounds", () => { refreshVisibleState(); reportMissingSounds(); });
+  reportMissingSounds();
   undoBtn.addEventListener("click", () => {
     const previous = undoStack.pop(); if (!previous) return;
     redoStack.push(historyState()); restoreHistory(previous); refreshVisibleState();
@@ -429,7 +441,7 @@ export async function initStudio(): Promise<void> {
   bpmUp.addEventListener("click", () => setBpm(transport.bpm + 1));
   bpmInput.addEventListener("change", () => setBpm(Number(bpmInput.value)));
   bpmInput.addEventListener("keydown", (event) => { if (event.key === "Enter") bpmInput.blur(); });
-  swingIn.addEventListener("input", () => { transport.swing = Number(swingIn.value); });
+  swingIn.addEventListener("input", () => { transport.swing = Number(swingIn.value); saveAll(); });
   metroBtn.addEventListener("click", () => { transport.metro = !transport.metro; metroBtn.classList.toggle("active", transport.metro); saveAll(); });
   metroVolIn.addEventListener("input", () => { transport.metroVolume = Number(metroVolIn.value); saveAll(); });
   gridSel.addEventListener("change", () => {
@@ -465,7 +477,7 @@ export async function initStudio(): Promise<void> {
     const hint = el("div", "wa-firstrun-hint");
     const hintClose = btn("✕", "wa-btn-sm");
     hint.append(
-      el("span", "wa-firstrun-text", "A demo is loaded — press ▶ to hear it, then edit anything. ? Tutorial for the tour."),
+      el("span", "wa-firstrun-text", "A demo is loaded — press ▶ to hear it, then edit anything. For the tour, open ⋯ then ? Tutorial."),
       hintClose,
     );
     const dismiss = (): void => { hint.remove(); localStorage.setItem("vv_studio_tutorial_seen", "1"); };

@@ -13,6 +13,7 @@ import {
 import type { ArrangeBlock, ArrangeTrackId, HistoryState, PadEvent, PadLayer, PadLayerMode, SamplerP, DrumP, RackState, VNote, SynthLane } from "./state";
 import type { VPatch } from "./vsynth";
 import { applyFxState, hydrateSample, hydratePadLayer } from "./engine";
+import { sampleKey, storeSamples, loadSamples, pruneSamples } from "./samplestore";
 
 const clamp01 = (value: unknown, fallback: number): number => {
   const parsed = Number(value);
@@ -37,20 +38,74 @@ function applyMixState(saved: Partial<typeof mixState>): void {
 // and cleared: historyState copies sampleData as an ARRAY of string
 // references — JS strings are immutable and shared, not duplicated.)
 let saveTimer = 0;
-function writeNow(): void {
+let saveRun = 0;
+function projectSounds(): string[] {
+  return [...sampleData, ...padLayers.flat().map((layer) => layer.data), ...audioTracks.flatMap((track) => track.clips.map((item) => item.data))]
+    .filter((data): data is string => !!data);
+}
+export function storeProjectSounds(): Promise<void> { return storeSamples(projectSounds()); }
+async function writeNow(): Promise<void> {
+  const run = ++saveRun;
   try {
+    const sounds = storeProjectSounds();
+    sounds.catch(() => {});
     localStorage.setItem("vv_studio_v2", JSON.stringify(projectState(false)));
-    window.dispatchEvent(new CustomEvent("vv-studio-saved"));
-  } catch { window.dispatchEvent(new CustomEvent("vv-studio-save-failed")); }
+    await sounds;
+    if (run === saveRun && !saveTimer) window.dispatchEvent(new CustomEvent("vv-studio-saved"));
+  } catch { if (run === saveRun) window.dispatchEvent(new CustomEvent("vv-studio-save-failed")); }
+}
+
+// Sounds named by a loaded project but not read back yet. Saving in that gap must
+// keep the reference, or the sound would be lost for good.
+const awaited = { pads: new Map<number, string>(), layers: new Map<string, string>(), clips: new Map<string, string>() };
+const clipKey = (trackId: string, clipId: string): string => `${trackId}/${clipId}`;
+/** Resolves to how many sounds could not be found. */
+export let soundsReady: Promise<number> = Promise.resolve(0);
+
+async function restoreSounds(): Promise<number> {
+  const wanted = { pads: new Map(awaited.pads), layers: new Map(awaited.layers), clips: new Map(awaited.clips) };
+  const keys = [...wanted.pads.values(), ...wanted.layers.values(), ...wanted.clips.values()];
+  if (!keys.length) return 0;
+  let found = new Map<string, string>();
+  try { found = await loadSamples(keys); } catch { /* reported as missing below */ }
+  const decoding: Promise<unknown>[] = [];
+  wanted.pads.forEach((key, pad) => {
+    const data = found.get(key);
+    if (!data || awaited.pads.get(pad) !== key || sampleData[pad]) return;
+    awaited.pads.delete(pad); sampleData[pad] = data; decoding.push(hydrateSample(pad));
+  });
+  wanted.layers.forEach((key, slot) => {
+    const [pad, index] = slot.split("/").map(Number), layer = padLayers[pad]?.[index], data = found.get(key);
+    if (!data || awaited.layers.get(slot) !== key || !layer || layer.data) return;
+    awaited.layers.delete(slot); layer.data = data; decoding.push(hydratePadLayer(pad, index));
+  });
+  wanted.clips.forEach((key, slot) => {
+    const data = found.get(key);
+    const item = audioTracks.flatMap((track) => track.clips.map((entry) => ({ slot: clipKey(track.id, entry.id), entry }))).find((entry) => entry.slot === slot)?.entry;
+    if (!data || awaited.clips.get(slot) !== key || !item || item.data) return;
+    awaited.clips.delete(slot); item.data = data;
+  });
+  await Promise.allSettled(decoding);
+  window.dispatchEvent(new CustomEvent("vv-studio-sounds"));
+  return new Set(keys.filter((key) => !found.has(key))).size;
+}
+
+function clearAwaited(): void { awaited.pads.clear(); awaited.layers.clear(); awaited.clips.clear(); }
+
+export function pruneUnusedSounds(): void {
+  try {
+    const saved = Object.keys(localStorage).map((key) => localStorage.getItem(key) ?? "").join("\n");
+    void pruneSamples(saved).catch(() => {});
+  } catch { /* storage unavailable: nothing to tidy */ }
 }
 function flushPendingSave(): void {
   if (!saveTimer) return;
-  window.clearTimeout(saveTimer); saveTimer = 0; writeNow();
+  window.clearTimeout(saveTimer); saveTimer = 0; void writeNow();
 }
 export function saveAll(): void {
   window.dispatchEvent(new CustomEvent("vv-studio-saving"));
   window.clearTimeout(saveTimer);
-  saveTimer = window.setTimeout(() => { saveTimer = 0; writeNow(); }, 400);
+  saveTimer = window.setTimeout(() => { saveTimer = 0; void writeNow(); }, 400);
 }
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", flushPendingSave);
@@ -72,6 +127,13 @@ export function historyState(): HistoryState {
     padEvents: padEvents.map((events) => events.map((event) => ({ ...event }))),
     sampleParams: sampleParams.map((params) => ({ ...params })),
     sampleData: [...sampleData],
+    padLayers: padLayers.map((layers) => layers.map((layer) => ({ ...layer }))),
+    padLayerMode: [...padLayerMode],
+    dp: dp.map((params) => ({ ...params })),
+    laneVoices: [...laneVoices],
+    laneSends: laneSends.map((send) => ({ ...send })),
+    songLoop: { ...songLoop },
+    swing: transport.swing,
     arrangement: Object.fromEntries(ARRANGE_TRACKS.map((track) => [track, arrangement[track].map((block) => ({ ...block }))])),
     sections: sections.map((section) => ({ ...section })),
     audioTracks: audioTracks.map((track) => ({ ...track, clips: track.clips.map((clip) => ({ ...clip })) })),
@@ -100,6 +162,17 @@ export function restoreHistory(state: HistoryState): void {
   state.padEvents.forEach((events, i) => { padEvents[i] = events.map((event) => ({ ...event })); });
   state.sampleParams.forEach((params, i) => Object.assign(sampleParams[i], params));
   state.sampleData.forEach((data, i) => { sampleData[i] = data; sampleBuffers[i] = null; if (data) void hydrateSample(i); });
+  state.padLayers?.forEach((layers, i) => {
+    padLayers[i] = layers.map((layer) => ({ ...layer }));
+    padLayerBuffers[i] = layers.map(() => null);
+    layers.forEach((layer, j) => { if (layer.data) void hydratePadLayer(i, j); });
+  });
+  state.padLayerMode?.forEach((mode, i) => { padLayerMode[i] = mode; });
+  state.dp?.forEach((params, i) => Object.assign(dp[i], params));
+  state.laneVoices?.forEach((voice, i) => { laneVoices[i] = voice; });
+  state.laneSends?.forEach((send, i) => Object.assign(laneSends[i], send));
+  if (state.songLoop) Object.assign(songLoop, state.songLoop);
+  if (typeof state.swing === "number") transport.swing = state.swing;
   ARRANGE_TRACKS.forEach((track) => { arrangement[track] = (state.arrangement[track] ?? []).map((b) => ({ ...b })); });
   sections.splice(0, sections.length, ...(state.sections ?? []).map((section) => ({ ...section })));
   audioTracks.splice(0, audioTracks.length, ...(state.audioTracks ?? []).map((track) => ({ ...track, clips: track.clips.map((clip) => ({ ...clip })) })));
@@ -130,6 +203,7 @@ export function projectState(includeSamples = true): object {
     vels: allVels,
     dp,
     bpm: transport.bpm,
+    swing: transport.swing,
     clipSel: clip.sel,
     clipPlay: clip.play,
     synthLaneNotes,
@@ -145,16 +219,22 @@ export function projectState(includeSamples = true): object {
     vsynth: synthPatches.bass,
     arrangement,
     sections,
-    audioTracks,
+    audioTracks: includeSamples ? audioTracks : audioTracks.map((track) => ({
+      ...track,
+      clips: track.clips.map((item) => ({ ...item, data: "", key: item.data ? sampleKey(item.data) : awaited.clips.get(clipKey(track.id, item.id)) })),
+    })),
     songLoop,
     songMode: transport.songMode,
     quantizeGrid: transport.quantizeGrid,
     metroVolume: transport.metroVolume,
     sampleParams,
-    samplePool,
-    sampleRefs,
-    // layer audio rides only in project files (like the sample pool); autosave keeps the meta
-    padLayers: includeSamples ? padLayers : padLayers.map((ls) => ls.map((l) => ({ ...l, data: null }))),
+    // Project files carry their audio; saves in this browser refer to it by key.
+    ...(includeSamples
+      ? { samplePool, sampleRefs, padLayers }
+      : {
+        sampleKeys: sampleData.map((data, i) => (data ? sampleKey(data) : awaited.pads.get(i) ?? null)),
+        padLayers: padLayers.map((layers, i) => layers.map((layer, j) => ({ ...layer, data: null, key: layer.data ? sampleKey(layer.data) : awaited.layers.get(`${i}/${j}`) }))),
+      }),
     padLayerMode,
     fx,
     padEvents,
@@ -172,6 +252,7 @@ export function loadAll(): void {
 export function applyProject(saved: Record<string, unknown>): void {
   try {
     if (saved.pats) {
+      clearAwaited();
       resetUserTracks();
       if (Array.isArray(saved.synthTracks)) (saved.synthTracks as Array<{ id?: string; name?: string }>).slice(3).forEach((track) => {
         if (typeof track.id === "string") addSynthLane(track.name, track.id);
@@ -189,6 +270,7 @@ export function applyProject(saved: Record<string, unknown>): void {
       if (typeof saved.title === "string") song.title = (saved.title as string).slice(0, 48) || "Untitled";
       else song.title = (localStorage.getItem("vv_studio_name") || song.title).slice(0, 48);
       if (saved.bpm) transport.bpm = saved.bpm as number;
+      transport.swing = Math.max(0, Math.min(0.6, Number(saved.swing) || 0));
       // v4 projects carry a single curPat; v5 carries clipSel + per-track clipPlay.
       const sel = typeof saved.clipSel === "number" ? saved.clipSel : typeof saved.curPat === "number" ? saved.curPat : null;
       if (sel !== null) {
@@ -306,7 +388,11 @@ export function applyProject(saved: Record<string, unknown>): void {
         });
       }
       if (Array.isArray(saved.audioTracks)) {
-        audioTracks.splice(0, audioTracks.length, ...(saved.audioTracks as typeof audioTracks).map((track) => ({ ...track, clips: Array.isArray(track.clips) ? track.clips.map((item) => ({ ...item })) : [] })));
+        audioTracks.splice(0, audioTracks.length, ...(saved.audioTracks as typeof audioTracks).map((track) => ({ ...track, clips: Array.isArray(track.clips) ? track.clips.map((item) => {
+          const { key, ...rest } = item as typeof item & { key?: string };
+          if (!rest.data && typeof key === "string") awaited.clips.set(clipKey(track.id, rest.id), key);
+          return rest;
+        }) : [] })));
       }
       if (Array.isArray(saved.sections)) sections.splice(0, sections.length, ...(saved.sections as Array<{ bar: number; name: string }>).filter((s) => typeof s?.bar === "number" && typeof s?.name === "string").map((s) => ({ bar: Math.max(0, Math.floor(s.bar)), name: s.name.slice(0, 60) })));
       if (saved.songLoop && typeof saved.songLoop === "object") {
@@ -322,6 +408,12 @@ export function applyProject(saved: Record<string, unknown>): void {
       if (saved.samplePool && saved.sampleRefs) {
         const pool = saved.samplePool as string[], refs = saved.sampleRefs as number[];
         refs.forEach((ref, i) => { if (i < PAD_COUNT) sampleData[i] = ref >= 0 ? pool[ref] ?? null : null; });
+      } else if (Array.isArray(saved.sampleKeys)) {
+        (saved.sampleKeys as Array<string | null>).forEach((key, i) => {
+          if (i >= PAD_COUNT) return;
+          sampleData[i] = null; sampleBuffers[i] = null;
+          if (typeof key === "string") awaited.pads.set(i, key);
+        });
       } else if (saved.sampleData) {
         (saved.sampleData as Array<string | null>).forEach((v, i) => { if (i < PAD_COUNT) sampleData[i] = v; });
       }
@@ -332,7 +424,11 @@ export function applyProject(saved: Record<string, unknown>): void {
           velLo: Math.max(0, Math.min(127, Number(l.velLo) || 0)), velHi: Math.max(0, Math.min(127, Number(l.velHi ?? 127))),
         }));
         padLayerBuffers[i] = padLayers[i].map(() => null);
-        padLayers[i].forEach((l, j) => { if (l.data) void hydratePadLayer(i, j); });
+        padLayers[i].forEach((l, j) => {
+          const key = (ls[j] as PadLayer & { key?: string }).key;
+          if (l.data) void hydratePadLayer(i, j);
+          else if (typeof key === "string") awaited.layers.set(`${i}/${j}`, key);
+        });
       });
       if (saved.padLayerMode) (saved.padLayerMode as PadLayerMode[]).forEach((m, i) => {
         if (i < PAD_COUNT && ["velocity", "roundrobin", "random", "layered"].includes(m)) padLayerMode[i] = m;
@@ -350,6 +446,7 @@ export function applyProject(saved: Record<string, unknown>): void {
     } else if (Array.isArray(saved) && saved.length === 8) {
       for (let r = 0; r < 8; r++) for (let c = 0; c < STEPS; c++) allPats[0][r][c] = !!saved[r][c];
     }
+    soundsReady = restoreSounds();
   } catch { /* ignore */ }
 }
 export function pendingProjectStore(mode: "get" | "put", value?: Record<string, unknown>): Promise<Record<string, unknown> | null> {

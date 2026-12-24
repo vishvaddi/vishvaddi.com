@@ -129,3 +129,8 @@
   .wa-page-drums.show-inspector .wa-drums-workspace > .wa-lane-aside { left: auto; right: 4px; bottom: 4px; width: min(440px, 52vw); max-height: calc(100dvh - var(--wa-appbar-h) - 8px); }
   .wa-page-drums .wa-row { height: 40px; min-height: 40px; }
 }
+
+@media (max-width: 700px) {
+  .wa-page-drums .wa-pat-btn { width: 40px; height: 40px; }
+  .wa-page-drums .wa-pat-row .wa-btn-sm, .wa-page-drums .wa-pat-row select { height: 40px; min-height: 40px; }
+}

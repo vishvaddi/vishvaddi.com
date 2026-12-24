@@ -93,7 +93,7 @@ export function buildOrb(): Orb {
 
   function frame(): void {
     raf = requestAnimationFrame(frame);
-    if (!active || document.hidden) return;
+    if (!active || document.hidden || !canvas.getClientRects().length) return;
     if (!W || canvas.getBoundingClientRect().width * DPR !== W) resize();
     if (!W) return;
 

@@ -363,7 +363,9 @@ export function buildSynth(): SynthUI {
   let scopeAnalyser: AnalyserNode | null = null;
   function drawSynthScope(): void {
     requestAnimationFrame(drawSynthScope);
-    if (!engine.synthGain) return;
+    if (!engine.synthGain || document.hidden) return;
+    const box = scopeCanvas.getBoundingClientRect();
+    if (!box.width || box.bottom <= 0 || box.right <= 0 || box.top >= window.innerHeight || box.left >= window.innerWidth) return;
     if (!scopeAnalyser) { scopeAnalyser = ac().createAnalyser(); scopeAnalyser.fftSize = 1024; engine.synthGain.connect(scopeAnalyser); }
     const data = new Uint8Array(scopeAnalyser.fftSize);
     scopeAnalyser.getByteTimeDomainData(data);

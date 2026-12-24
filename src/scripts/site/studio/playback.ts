@@ -1,12 +1,14 @@
 // Transport scheduler — the 25ms lookahead loop, per-track arrangement
 // playback, queued-clip application, step highlighting, play/stop wiring.
 // Extracted verbatim from index.ts (Phase 0 split). Owns ctx.playhead writes.
-import { STEPS, PAD_BANK_SIZE, TRACKS, ARRANGE_TRACKS, clip, transport, stepDur, patternStepDur, audible, mpc, rackState, allPats, allVels, synthLaneNotes, synthPatches, SYNTH_LANES, activeSynth, patternLengths, laneLength, laneRate, glitchLane, padEvents, blockAt, songPos, songLoop, songEndBar, audioTracks } from "./state";
+import { STEPS, PAD_BANK_SIZE, TRACKS, ARRANGE_TRACKS, clip, transport, stepDur, patternStepDur, audible, mpc, rackState, allPats, allVels, synthLaneNotes, synthPatches, SYNTH_LANES, activeSynth, patternLengths, laneLength, laneRate, glitchLane, padEvents, blockAt, songPos, songLoop, songEndBar, audioTracks, mixState } from "./state";
 import { ac, ensureNodes, trackGain, playDrum, playPad, metroClick } from "./engine";
 import * as engine from "./engine";
 import type { VoiceHandle } from "./vsynth";
 import { playNote } from "./vsynth";
 import { ctx, playhead } from "./ctx";
+import { automationAt } from "./automation";
+import type { AutomationParam, AutomationRamp } from "./state";
 import { dataUrlToBytes } from "./helpers";
 
 export interface PlaybackDeps {
@@ -81,6 +83,16 @@ export function buildPlayback(deps: PlaybackDeps): void {
     const bar = (arrangedBar !== null ? arrangedBar * Math.max(1, Math.ceil(arrangedCycleLength / 16)) + Math.floor(s / 16) : Math.floor(playhead.absStep / 16)) + 1;
     deps.position.textContent = `${bar}.${Math.floor((s % 16) / 4) + 1}.${(s % 4) + 1}`;
   }
+  let masterAutomated = false;
+  let reverbAutomated = false;
+  const mixLevel = (): number => mixState.power ? mixState.masterLevel : 0;
+  function restoreMaster(): void {
+    if (reverbAutomated) { reverbAutomated = false; engine.automateReverb(null); }
+    if (!masterAutomated || !engine.master) return;
+    masterAutomated = false;
+    engine.master.gain.cancelScheduledValues(0);
+    engine.master.gain.value = mixLevel();
+  }
   function scheduleStep(s: number, baseWhen: number): void {
     const arrangedBar = transport.songMode ? songPos.bar : null;
     const arrangedCycleLength = transport.songMode
@@ -99,19 +111,18 @@ export function buildPlayback(deps: PlaybackDeps): void {
     const automationBlocks = transport.songMode
       ? ARRANGE_TRACKS.map((track) => blockAt(track, songPos.bar)).filter((block): block is NonNullable<typeof block> => block !== null)
       : [];
-    const blockProgress = (block: NonNullable<ReturnType<typeof blockAt>>): number =>
-      Math.max(0, Math.min(1, (songPos.bar - block.startBar + s / Math.max(1, patternLengths[block.scene])) / block.bars));
-    const automatedValue = (lane: string, param: string): number | null => {
-      for (const block of automationBlocks) {
-        const ramp = block.automation?.find((item) => item.lane === lane && item.param === param);
-        if (ramp) return ramp.from + (ramp.to - ramp.from) * blockProgress(block);
-      }
-      return null;
-    };
+    const automatedValue = (lane: AutomationRamp["lane"], param: AutomationParam): number | null =>
+      automationAt(automationBlocks, lane, param, songPos.bar, s, (scene) => patternLengths[scene]);
     const masterVolume = automatedValue("master", "volume");
-    if (masterVolume !== null && engine.master) engine.master.gain.setValueAtTime(Math.max(0, Math.min(1, masterVolume)), baseWhen);
+    if (engine.master && (masterVolume !== null || masterAutomated)) {
+      engine.master.gain.setValueAtTime(masterVolume === null ? mixLevel() : mixState.power ? Math.max(0, Math.min(1, masterVolume)) : 0, baseWhen);
+      masterAutomated = masterVolume !== null;
+    }
     const masterReverb = automatedValue("master", "reverb");
-    if (masterReverb !== null) engine.initReverb(Math.max(0, Math.min(1, masterReverb)));
+    if (masterReverb !== null || reverbAutomated) {
+      engine.automateReverb(masterReverb === null ? null : Math.max(0, Math.min(1, masterReverb)));
+      reverbAutomated = masterReverb !== null;
+    }
     if (drumClip !== null) {
       // Polymeter: each lane runs its own length and rate, so instead of one
       // index we ask which of THIS lane's steps fall inside this global step's
@@ -247,6 +258,7 @@ export function buildPlayback(deps: PlaybackDeps): void {
   deps.stopBtn.addEventListener("click", () => window.dispatchEvent(new Event("vv-musical-stop")));
   window.addEventListener("vv-musical-stop", () => {
     playhead.playing = false; if (schedTimer) { clearInterval(schedTimer); schedTimer = 0; }
+    restoreMaster();
     if (playhead.lastHi >= 0) for (let r = 0; r < 8; r++) deps.cells[r][playhead.lastHi].classList.remove("play");
     deps.rollPlayheadBar.classList.remove("on");
     TRACKS.forEach((track) => { clip.queued[track] = undefined; });

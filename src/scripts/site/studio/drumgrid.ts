@@ -91,8 +91,9 @@ export function buildDrumGrid(deps: { onSelectLane: (r: number) => void }): Drum
       cell.dataset.laneIndex = String(r);
       cell.setAttribute("aria-label", `${name} step ${c + 1}`);
       if (allPats[clip.sel][r][c]) { cell.classList.add("on"); setCellOpacity(cell, allVels[clip.sel][r][c]); }
-      cell.addEventListener("click", () => {
-        if (suppressClick) { suppressClick = false; return; }
+      cell.addEventListener("click", (e) => {
+        if (longPressed && e.detail) { longPressed = false; e.stopPropagation(); return; }
+        if (suppressClick && e.detail) { suppressClick = false; return; }
         ctx.checkpoint();
         setStep(r, c, !allPats[clip.sel][r][c], true);
         ctx.paintSession();
@@ -103,17 +104,24 @@ export function buildDrumGrid(deps: { onSelectLane: (r: number) => void }): Drum
         showVelPopup(r, c, cell, (e as MouseEvent).clientX, (e as MouseEvent).clientY);
       });
       // Long-press for velocity on mobile
-      let lpTimer: number | null = null;
-      cell.addEventListener("touchstart", (e: TouchEvent) => {
-        const t = e.touches[0]; const x = t.clientX, y = t.clientY;
-        lpTimer = window.setTimeout(() => { if (allPats[clip.sel][r][c]) showVelPopup(r, c, cell, x, y); lpTimer = null; }, 500);
-      }, { passive: true });
-      cell.addEventListener("touchend", () => { if (lpTimer !== null) { clearTimeout(lpTimer); lpTimer = null; } });
+      let lpTimer = 0, pressX = 0, pressY = 0, longPressed = false;
+      const cancelPress = () => { clearTimeout(lpTimer); };
+      cell.addEventListener("pointerdown", (e) => {
+        longPressed = false;
+        if (e.pointerType === "mouse") return;
+        cancelPress(); pressX = e.clientX; pressY = e.clientY;
+        lpTimer = window.setTimeout(() => { longPressed = true; if (allPats[clip.sel][r][c]) showVelPopup(r, c, cell, pressX, pressY); }, 500);
+      });
+      cell.addEventListener("pointermove", (e) => { if (Math.hypot(e.clientX - pressX, e.clientY - pressY) > 10) cancelPress(); });
+      cell.addEventListener("pointerup", cancelPress);
+      cell.addEventListener("pointercancel", cancelPress);
       rowCells.push(cell); rowEl.append(cell);
     }
     cells.push(rowCells); grid.append(rowEl);
   });
   grid.addEventListener("pointerdown", (event) => {
+    // Touch and pen toggle on click instead, so a scroll or long-press never edits the step.
+    if (event.pointerType !== "mouse") { suppressClick = false; return; }
     if (event.button !== 0) return;
     const cell = (event.target as HTMLElement).closest<HTMLElement>(".wa-cell"); if (!cell || (cell as HTMLButtonElement).disabled) return;
     event.preventDefault(); ctx.checkpoint();

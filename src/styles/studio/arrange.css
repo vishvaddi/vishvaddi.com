@@ -184,3 +184,8 @@
 /* v22 section flags on the ruler */
 .wa-section-flag { position: absolute; top: 0; height: 100%; padding: 0 6px 0 8px; border: 0; border-left: 2px solid var(--wa-accent); border-radius: 0 4px 4px 0; background: color-mix(in srgb, var(--wa-accent) 22%, transparent); color: var(--wa-text); font: 700 var(--wa-fs-xs)/1 var(--wa-font); text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; cursor: pointer; z-index: 2; }
 .wa-section-flag:hover { background: color-mix(in srgb, var(--wa-accent) 38%, transparent); }
+
+@media (max-width: 700px) {
+  .wa-composer-head .wa-btn-sm, .wa-composer-head input[type="number"] { min-height: 40px; }
+  .wa-lane-add { top: 8px; height: 40px; min-width: 40px; }
+}

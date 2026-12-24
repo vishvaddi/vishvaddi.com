@@ -25,13 +25,26 @@ export interface KeyboardDeps {
   selectMode?: (mode: ModeId) => void;
 }
 
+const TEXTLESS_INPUTS = ["range", "checkbox", "radio", "button", "color", "file", "submit", "reset"];
+const isTyping = (node: Element | null): boolean => node instanceof HTMLElement
+  && (node.isContentEditable || node instanceof HTMLTextAreaElement || node instanceof HTMLSelectElement
+    || (node instanceof HTMLInputElement && !TEXTLESS_INPUTS.includes(node.type)));
+
 export function bindKeyboard(deps: KeyboardDeps): void {
+  // A button left focused by a mouse click must not swallow the DAW's Space; one reached by keyboard must keep it.
+  let keyboardFocused: EventTarget | null = null;
+  window.addEventListener("focusin", (ev) => {
+    keyboardFocused = ev.target instanceof Element && ev.target.matches(":focus-visible") ? ev.target : null;
+  });
+  // Clicking an already-focused control fires no focusin.
+  window.addEventListener("pointerdown", () => { keyboardFocused = null; }, true);
   // Global transport/undo shortcuts — skipped while typing in any text
   // field so Space still types a space and Ctrl+Z still edits text natively.
   window.addEventListener("keydown", (ev) => {
     const active = document.activeElement;
-    if (active instanceof HTMLElement && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)) return;
+    if (active instanceof HTMLInputElement || isTyping(active)) return;
     if (ev.defaultPrevented) return;
+    if (ev.code === "Space" && active === keyboardFocused && active?.matches("button, a[href], summary, [role=button]")) return;
     if (ev.code === "Space" && !ev.repeat) { ev.preventDefault(); (playhead.playing ? deps.stopBtn : deps.playBtn).click(); return; }
     if ((ev.ctrlKey || ev.metaKey) && !ev.altKey) {
       const key = ev.key.toLowerCase();
@@ -71,6 +84,7 @@ export function bindKeyboard(deps: KeyboardDeps): void {
   // releases the right note even if the octave changed while it was held.
   const downMap = new Map<string, string>();
   window.addEventListener("keydown", (ev) => {
+    if (isTyping(document.activeElement)) return;
     const mode = deps.getActiveMode();
     if (mode === "drums" || mode === "pads") {
       const localPad = padKeyMap[ev.key.toLowerCase()];
