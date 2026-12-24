@@ -29,7 +29,19 @@ export function solveTriangle(inp: Partial<Tri>): Solution {
   const angles = [t.A, t.B, t.C].filter(known).length;
   if (sides === 0) throw new Error("Enter at least one side.");
   if (sides + angles < 3) throw new Error("Enter any 3 values (including ≥1 side).");
-  if (angles === 3) throw new Error("Three angles don't fix the size — add a side.");
+
+  const givenSides = [t.a, t.b, t.c].filter(known);
+  const givenAngles = [t.A, t.B, t.C].filter(known);
+  if (givenSides.some((s) => s <= 0)) throw new Error("Sides must be greater than zero.");
+  if (givenAngles.some((x) => x <= 0 || x >= Math.PI)) throw new Error("Each angle must be between 0° and 180°.");
+  const angleSum = givenAngles.reduce((s, x) => s + x, 0) * R2D;
+  if (angles === 2 && angleSum >= 180) throw new Error("Those two angles add to 180° or more — no triangle.");
+  if (angles === 3 && Math.abs(angleSum - 180) > 0.5) throw new Error("The three angles don't add to 180°.");
+  if (sides === 3) {
+    const longest = Math.max(...givenSides);
+    if (longest >= givenSides.reduce((s, x) => s + x, 0) - longest)
+      throw new Error("No triangle: the longest side must be shorter than the other two added together.");
+  }
 
   let warn: string | undefined;
 
@@ -72,15 +84,26 @@ export function solveTriangle(inp: Partial<Tri>): Solution {
       if (!known(t.b) && known(t.B)) t.b = R * Math.sin(t.B);
       if (!known(t.c) && known(t.C)) t.c = R * Math.sin(t.C);
       // SSA: side + opposite known, find another angle from its side (ambiguous).
-      const findAng = (side: number, ang: keyof Tri) => {
-        if (known(side) && !known(t[ang])) {
-          const s = side / R;
-          if (s > 1.0001) throw new Error("No triangle exists with those values.");
-          (t[ang] as number) = Math.asin(clamp(s));
-          warn = "Ambiguous (SSA) case — an obtuse alternative for the computed angle may also be valid.";
+      const findAng = (ang: "A" | "B" | "C") => {
+        const side = ang.toLowerCase() as "a" | "b" | "c";
+        if (!known(t[side]) || known(t[ang])) return;
+        const s = t[side] / R;
+        if (s > 1.0001) throw new Error("No triangle exists with those values.");
+        const acute = Math.asin(clamp(s));
+        const used = [t.A, t.B, t.C].filter(known).reduce((sum, x) => sum + x, 0);
+        const fits = (x: number) => used + x < Math.PI - 1e-9;
+        if (!fits(acute)) throw new Error("No triangle exists with those values.");
+        t[ang] = acute;
+        const obtuse = Math.PI - acute;
+        if (obtuse - acute > 1e-6 && fits(obtuse)) {
+          const third = (["A", "B", "C"] as const).find((k) => k !== ang && !known(t[k]))!;
+          const rest = Math.PI - used - obtuse;
+          warn = `Two triangles fit these values (SSA). Shown: ${ang} = ${fmt(acute * R2D, 2)}°. ` +
+            `The other: ${ang} = ${fmt(obtuse * R2D, 2)}°, ${third} = ${fmt(rest * R2D, 2)}°, ` +
+            `${third.toLowerCase()} = ${fmt(R * Math.sin(rest))}.`;
         }
       };
-      findAng(t.a, "A"); findAng(t.b, "B"); findAng(t.c, "C");
+      findAng("A"); findAng("B"); findAng("C");
     }
 
     if ([t.a, t.b, t.c, t.A, t.B, t.C].every(known)) break;
@@ -90,6 +113,10 @@ export function solveTriangle(inp: Partial<Tri>): Solution {
     throw new Error("Couldn't solve — check the combination of inputs.");
 
   // Validate.
+  const fitsSides = (angle: number, opp: number, x: number, y: number) =>
+    Math.abs(Math.acos(clamp((x * x + y * y - opp * opp) / (2 * x * y))) - angle) * R2D <= 0.5;
+  if (!fitsSides(t.A, t.a, t.b, t.c) || !fitsSides(t.B, t.b, t.a, t.c) || !fitsSides(t.C, t.c, t.a, t.b))
+    throw new Error("Those values contradict each other — no triangle fits all of them.");
   const degSum = (t.A + t.B + t.C) * R2D;
   if (Math.abs(degSum - 180) > 0.5) throw new Error("No valid triangle (angles don't sum to 180°).");
   if (t.a <= 0 || t.b <= 0 || t.c <= 0) throw new Error("No valid triangle (non-positive side).");
@@ -126,7 +153,12 @@ export function initTriangle() {
   const clearBtn = g<HTMLButtonElement>("tri-clear");
   if (!out || !solveBtn) return;
 
+  // Values written back by Solve are outputs until the user edits them.
+  const solved = new Set<string>();
+  ids.forEach(id => g<HTMLInputElement>("tri-" + id).addEventListener("input", () => { solved.delete(id); }));
+
   const read = (id: string): number => {
+    if (solved.has(id)) return NaN;
     const el = g<HTMLInputElement>("tri-" + id);
     const v = parseFloat(el.value);
     return Number.isFinite(v) ? v : NaN;
@@ -154,8 +186,11 @@ export function initTriangle() {
       );
       out.append(grid);
       // reflect solved values back into the inputs
-      (["a", "b", "c"] as const).forEach(k => { g<HTMLInputElement>("tri-" + k).value = fmt(s.tri[k]); });
-      (["A", "B", "C"] as const).forEach(k => { g<HTMLInputElement>("tri-" + k).value = fmt(s.tri[k]); });
+      ids.forEach(k => {
+        if (Number.isFinite(read(k))) return;
+        g<HTMLInputElement>("tri-" + k).value = fmt(s.tri[k]);
+        solved.add(k);
+      });
       if (s.warn) { const w = document.createElement("p"); w.className = "warn"; w.textContent = s.warn; out.append(w); }
     } catch (e) {
       const p = document.createElement("p"); p.className = "warn"; p.textContent = (e as Error).message; out.append(p);
@@ -165,6 +200,7 @@ export function initTriangle() {
   solveBtn.addEventListener("click", solve);
   clearBtn?.addEventListener("click", () => {
     ids.forEach(id => { g<HTMLInputElement>("tri-" + id).value = ""; });
+    solved.clear();
     out.textContent = "";
   });
 

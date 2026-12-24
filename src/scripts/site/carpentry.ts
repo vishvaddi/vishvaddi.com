@@ -5,6 +5,9 @@
 const D2R = Math.PI / 180;
 const R2D = 180 / Math.PI;
 
+export const MAX_STUDS = 60;
+export const MAX_JACKS = 40;
+
 export interface RafterInput {
   span: number;        // mm, main roof span (double the common run)
   pitch: number;       // degrees, main roof
@@ -23,6 +26,7 @@ export interface RafterResult {
   jackCheekMain: number; jackCheekEnd: number; // jack side cut, measured from the jack's edge
   jackDiffMain: number; jackDiffEnd: number;   // common difference per spacing
   jacksMain: number[]; jacksEnd: number[];     // lengths, longest first, no overhang
+  jacksMainOmitted: number; jacksEndOmitted: number; // beyond MAX_JACKS
   endRun: number; endPitch: number; irregular: boolean;
 }
 
@@ -59,9 +63,11 @@ export function solveRafters(i: RafterInput): RafterResult {
     const out: number[] = [];
     if (spacing <= 0) return out;
     const step = spacing * (fullRun / otherRun);
-    for (let r = fullRun - step; r > 1 && out.length < 40; r -= step) out.push(r / Math.cos(pitchRad));
+    for (let r = fullRun - step; r > 1; r -= step) out.push(r / Math.cos(pitchRad));
     return out;
   };
+  const main = jacks(run, endRun, t1);
+  const end = jacks(endRun, run, t2);
 
   return {
     run, rise, commonLength,
@@ -73,8 +79,10 @@ export function solveRafters(i: RafterInput): RafterResult {
     jackCheekEnd: cheek(endPitch, planEnd),
     jackDiffMain: spacing > 0 ? (spacing * (run / endRun)) / Math.cos(t1) : 0,
     jackDiffEnd: spacing > 0 ? (spacing * (endRun / run)) / Math.cos(t2) : 0,
-    jacksMain: jacks(run, endRun, t1),
-    jacksEnd: jacks(endRun, run, t2),
+    jacksMain: main.slice(0, MAX_JACKS),
+    jacksEnd: end.slice(0, MAX_JACKS),
+    jacksMainOmitted: Math.max(0, main.length - MAX_JACKS),
+    jacksEndOmitted: Math.max(0, end.length - MAX_JACKS),
     endRun, endPitch, irregular,
   };
 }
@@ -133,26 +141,47 @@ export function degToDms(deg: number): { d: number; m: number; s: number } {
   return { d: sign * d, m, s: Math.round(total * 100) / 100 };
 }
 
+// Heights at centres from 0 to `length`, always finishing on the far end.
+// `total` can exceed the listed studs, which stop at MAX_STUDS.
+function studRun(length: number, spacing: number, height: (x: number) => number): { studs: number[]; total: number } {
+  const whole = Math.floor((length + 1e-9) / spacing);
+  const endStud = whole * spacing < length - 1e-6;
+  const total = whole + 1 + (endStud ? 1 : 0);
+  const studs: number[] = [];
+  for (let k = 0; k < total && k < MAX_STUDS; k++) studs.push(height(k > whole ? length : k * spacing));
+  return { studs, total };
+}
+
 // Rake (gable) wall studs at centres along a sloping top plate.
-export function rakeWallStuds(length: number, pitch: number, startHeight: number, spacing: number): number[] {
-  const out: number[] = [];
-  if (length <= 0 || spacing <= 0) return out;
+export function rakeWallStuds(length: number, pitch: number, startHeight: number, spacing: number): { studs: number[]; total: number } {
+  if (length <= 0 || spacing <= 0) return { studs: [], total: 0 };
   const t = Math.tan(pitch * D2R);
-  for (let x = 0; x <= length + 1e-9 && out.length < 60; x += spacing) out.push(startHeight + x * t);
-  if ((out.length - 1) * spacing < length - 1e-6 && out.length < 60) out.push(startHeight + length * t);
-  return out;
+  return studRun(length, spacing, (x) => startHeight + x * t);
 }
 
 // Studs under a segmental arch (chord `chord`, rise `rise` at mid-span) above
 // a straight wall of `startHeight`, spaced from the left springing.
-export function archedRakeStuds(chord: number, rise: number, startHeight: number, spacing: number): { radius: number; studs: number[] } {
+export function archedRakeStuds(chord: number, rise: number, startHeight: number, spacing: number): { radius: number; studs: number[]; total: number } {
   const radius = (chord * chord) / (8 * rise) + rise / 2;
-  const studs: number[] = [];
-  if (chord <= 0 || rise <= 0 || spacing <= 0) return { radius, studs };
+  if (chord <= 0 || rise <= 0 || spacing <= 0) return { radius, studs: [], total: 0 };
   const h = (x: number) => Math.sqrt(Math.max(0, radius * radius - (x - chord / 2) ** 2)) - (radius - rise);
-  for (let x = 0; x <= chord + 1e-9 && studs.length < 60; x += spacing) studs.push(startHeight + h(x));
-  if ((studs.length - 1) * spacing < chord - 1e-6 && studs.length < 60) studs.push(startHeight + h(chord));
-  return { radius, studs };
+  return { radius, ...studRun(chord, spacing, (x) => startHeight + h(x)) };
+}
+
+export function stairWithinLimits(riser: number, going: number): boolean {
+  const within = (v: number, min: number, max: number) => v >= min - 1e-9 && v <= max + 1e-9;
+  return within(riser, 115, 190) && within(going, 240, 355) && within(2 * riser + going, 550, 700);
+}
+
+export function dmsNote(minutes: number, seconds: number): string | undefined {
+  if (minutes < 0 || seconds < 0) return "Negative minutes or seconds are read as positive. Put the minus sign on the degrees.";
+  if (minutes >= 60 || seconds >= 60) return "Minutes or seconds are 60 or more — check the entry. They have been added on as typed.";
+  return undefined;
+}
+
+export function sidesNote(sides: number): string | undefined {
+  if (Number.isInteger(sides)) return undefined;
+  return `Sides must be a whole number — calculated with ${Math.round(sides)}.`;
 }
 
 export function regularPolygon(n: number, side: number) {

@@ -84,6 +84,7 @@ import "../../styles/site.css";
     import {
       solveRafters, solveStairs, compoundMitre, dmsToDeg, degToDms,
       rakeWallStuds, archedRakeStuds, regularPolygon, arcFromRadius,
+      stairWithinLimits, dmsNote, sidesNote, MAX_STUDS, MAX_JACKS,
     } from "../../scripts/site/carpentry";
 
     const f2 = (n: number) => n.toLocaleString("en-AU", { maximumFractionDigits: 2 });
@@ -353,7 +354,7 @@ import "../../styles/site.css";
         compute: (v) => {
           if (v.rise <= 0 || v.maxr <= 0 || v.going <= 0) return null;
           const s = solveStairs({ rise: v.rise, going: v.going, maxRiser: v.maxr });
-          const ok = s.riserHeight >= 115 && s.riserHeight <= 190 && v.going >= 240 && v.going <= 355;
+          const ok = stairWithinLimits(s.riserHeight, v.going);
           return {
             rows: [
               [String(s.risers), "risers"],
@@ -474,7 +475,8 @@ import "../../styles/site.css";
           }
           r.jacksMain.forEach((len, k) => rows.push([f0(len) + " mm", `main jack ${k + 1}`]));
           if (r.irregular) r.jacksEnd.forEach((len, k) => rows.push([f0(len) + " mm", `end jack ${k + 1}`]));
-          return { rows };
+          const omitted = r.jacksMainOmitted + (r.irregular ? r.jacksEndOmitted : 0);
+          return { rows, warn: omitted ? `Only the longest ${MAX_JACKS} jacks per side are listed; ${omitted} shorter ones are left off.` : undefined };
         },
       },
       {
@@ -563,7 +565,7 @@ import "../../styles/site.css";
         compute: (v) => {
           const n = Math.round(v.n);
           const side = v.af > 0 ? v.af * Math.tan(Math.PI / n) : v.s;
-          if (n < 3 || side <= 0) return null;
+          if (n < 3 || side <= 0) return v.n > 0 && v.n < 3 ? { rows: [], warn: "A polygon needs at least 3 sides." } : null;
           const p = regularPolygon(n, side);
           return {
             rows: [
@@ -576,6 +578,7 @@ import "../../styles/site.css";
               [f0(p.acrossCorners) + " mm", "across corners"],
               [f0(p.acrossFlats) + " mm", "across flats"],
             ],
+            warn: sidesNote(v.n),
           };
         },
       },
@@ -641,6 +644,7 @@ import "../../styles/site.css";
               [((d * Math.PI) / 180).toLocaleString("en-AU", { maximumFractionDigits: 6 }) + " rad", "radians"],
               [f2(Math.tan((d * Math.PI) / 180) * 1000) + " mm/m", "rise per metre"],
             ],
+            warn: dmsNote(v.m, v.s),
           };
         },
       },
@@ -665,14 +669,14 @@ import "../../styles/site.css";
         ],
         compute: (v) => {
           if (v.len <= 0 || v.pitch < 0 || v.pitch >= 90 || v.spc <= 0) return null;
-          const studs = rakeWallStuds(v.len, v.pitch, v.h0, v.spc);
+          const { studs, total } = rakeWallStuds(v.len, v.pitch, v.h0, v.spc);
           const rows: [string, string][] = [
-            [String(studs.length), "studs"],
+            [String(total), "studs"],
             [deg(v.pitch), "top plate cut"],
             [f0(v.len / Math.cos((v.pitch * Math.PI) / 180)) + " mm", "top plate length"],
           ];
           studs.forEach((h, k) => rows.push([f0(h) + " mm", `stud ${k + 1} @ ${f0(Math.min(k * v.spc, v.len))}`]));
-          return { rows };
+          return { rows, warn: total > studs.length ? `Only the first ${MAX_STUDS} of ${total} studs are listed.` : undefined };
         },
       },
       {
@@ -690,10 +694,10 @@ import "../../styles/site.css";
           const a = archedRakeStuds(v.chord, v.rise, v.h0, v.spc);
           const rows: [string, string][] = [
             [f0(a.radius) + " mm", "arch radius"],
-            [String(a.studs.length), "studs"],
+            [String(a.total), "studs"],
           ];
           a.studs.forEach((h, k) => rows.push([f0(h) + " mm", `stud ${k + 1} @ ${f0(Math.min(k * v.spc, v.chord))}`]));
-          return { rows };
+          return { rows, warn: a.total > a.studs.length ? `Only the first ${MAX_STUDS} of ${a.total} studs are listed.` : undefined };
         },
       },
     ];

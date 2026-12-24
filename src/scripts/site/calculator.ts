@@ -1,15 +1,8 @@
 // UI for the expression calculator; the parser/evaluator itself lives in
 // calc-engine.ts (shared with the Notepad). All DOM output is textContent —
 // XSS-safe.
-import { evaluate } from "./calc-engine";
+import { evaluate, formatResult as fmt } from "./calc-engine";
 import { tickText } from "./tick";
-
-const fmt = (n: number) => {
-  if (Number.isNaN(n)) return "NaN";
-  if (!Number.isFinite(n)) return "∞";
-  if (n !== 0 && (Math.abs(n) >= 1e12 || Math.abs(n) < 1e-9)) return n.toExponential(8);
-  return parseFloat(n.toPrecision(12)).toString();
-};
 
 export function initCalculator() {
   const g = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;

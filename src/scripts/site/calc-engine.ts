@@ -35,8 +35,20 @@ export function factorial(n: number): number {
 type TokType = "num" | "id" | "op" | "lp" | "rp" | "comma";
 interface Tok { t: TokType; v: string; }
 
+export function formatResult(n: number): string {
+  if (Number.isNaN(n)) return "NaN";
+  if (!Number.isFinite(n)) return "∞";
+  const abs = Math.abs(n);
+  // Below this is cancellation residue such as sin(pi) or 0.1+0.2-0.3.
+  if (abs < 1e-14) return "0";
+  if (abs >= 1e12 || abs < 1e-9) return n.toExponential(8);
+  const trimmed = abs >= 1e-3 ? Number(n.toFixed(12)) : n;
+  return parseFloat(trimmed.toPrecision(12)).toString();
+}
+
 function tokenize(src: string): Tok[] {
   const toks: Tok[] = [];
+  const callParens: boolean[] = [];
   let i = 0;
   const isDigit = (c: string) => c >= "0" && c <= "9";
   const isAlpha = (c: string) => /[a-zA-Z_]/.test(c);
@@ -45,13 +57,16 @@ function tokenize(src: string): Tok[] {
     if (c === " " || c === "\t") { i++; continue; }
     if (isDigit(c) || (c === "." && isDigit(src[i + 1]))) {
       let j = i + 1;
+      // Inside a function's own brackets a comma separates arguments.
+      const grouped = callParens[callParens.length - 1] ? null : /^\d{1,3}(?:,\d{3})+(?![\d,])/.exec(src.slice(i));
+      if (grouped) j = i + grouped[0].length;
       while (j < src.length && /[0-9.]/.test(src[j])) j++;
       if (src[j] === "e" || src[j] === "E") {
         j++;
         if (src[j] === "+" || src[j] === "-") j++;
         while (j < src.length && isDigit(src[j])) j++;
       }
-      toks.push({ t: "num", v: src.slice(i, j) });
+      toks.push({ t: "num", v: src.slice(i, j).replace(/,/g, "") });
       i = j;
     } else if (isAlpha(c)) {
       let j = i + 1;
@@ -61,8 +76,8 @@ function tokenize(src: string): Tok[] {
     } else if ("+-*/%^!,=".includes(c)) {
       toks.push({ t: c === "," ? "comma" : "op", v: c });
       i++;
-    } else if (c === "(") { toks.push({ t: "lp", v: c }); i++; }
-    else if (c === ")") { toks.push({ t: "rp", v: c }); i++; }
+    } else if (c === "(") { callParens.push(toks[toks.length - 1]?.t === "id"); toks.push({ t: "lp", v: c }); i++; }
+    else if (c === ")") { callParens.pop(); toks.push({ t: "rp", v: c }); i++; }
     else throw new Error(`Unexpected character "${c}"`);
   }
   return toks;
@@ -102,38 +117,50 @@ export function evaluate(src: string, vars: Record<string, number>, deg: boolean
   };
 
   function parseExpr(): number { // + -
-    let v = parseTerm();
+    let v = parseTerm().n;
     while (peek() && peek().t === "op" && (peek().v === "+" || peek().v === "-")) {
       const op = next().v;
       const r = parseTerm();
-      v = op === "+" ? v + r : v - r;
+      const amount = r.pct ? v * r.n : r.n;
+      v = op === "+" ? v + amount : v - amount;
     }
     return v;
   }
-  function parseTerm(): number { // * / %
+  // "%" is a percentage when nothing that could be a divisor follows, else modulo.
+  function endsPercent(): boolean {
+    const t = peek();
+    return !t || t.t === "rp" || t.t === "comma" || (t.t === "op" && (t.v === "*" || t.v === "/"));
+  }
+  function parseTerm(): { n: number; pct: boolean } { // * / %
     let v = parseFactor();
+    let pct = false;
+    let factors = 1;
     while (peek() && peek().t === "op" && "*/%".includes(peek().v)) {
       const op = next().v;
+      if (op === "%" && endsPercent()) {
+        v /= 100;
+        pct = factors === 1;
+        continue;
+      }
       const r = parseFactor();
       v = op === "*" ? v * r : op === "/" ? v / r : v % r;
+      pct = false;
+      factors++;
     }
-    return v;
+    return { n: v, pct };
   }
-  function parseFactor(): number { // ^ (right assoc)
-    const base = parseUnary();
+  function parseFactor(): number { // unary sign, then ^ (right assoc)
+    if (peek() && peek().t === "op" && (peek().v === "-" || peek().v === "+")) {
+      const op = next().v;
+      const v = parseFactor();
+      return op === "-" ? -v : v;
+    }
+    const base = parsePostfix();
     if (peek() && peek().t === "op" && peek().v === "^") {
       next();
       return Math.pow(base, parseFactor());
     }
     return base;
-  }
-  function parseUnary(): number {
-    if (peek() && peek().t === "op" && (peek().v === "-" || peek().v === "+")) {
-      const op = next().v;
-      const v = parseUnary();
-      return op === "-" ? -v : v;
-    }
-    return parsePostfix();
   }
   function parsePostfix(): number {
     let v = parsePrimary();
@@ -389,10 +416,11 @@ function valueToLiteral(v: Value): string {
   const n = clean(v.n);
   const sign = n < 0 ? "-" : "";
   const abs = Math.abs(n);
-  if (v.currency) return `${sign}$${abs}`;
-  if (v.pctDisplay || v.pctSrc) return `${sign}${clean(abs * 100)}%`;
-  if (v.unit) return `${sign}${abs}${v.unit}`;
-  return `${sign}${abs}`;
+  const literal = v.currency ? `$${abs}`
+    : v.pctDisplay || v.pctSrc ? `${clean(abs * 100)}%`
+    : v.unit ? `${abs}${v.unit}`
+    : `${abs}`;
+  return sign ? `(-${literal})` : literal;
 }
 
 // -- unit words, longest match first, so "sqm" beats "m" and "m2" beats "m" --
@@ -445,6 +473,13 @@ function scanNumber(src: string, start: number, currency: boolean): { value: Val
   return { value: { n, currency: currency || undefined }, end: j };
 }
 
+function calendarDate(y: number, m: number, d: number, written: string): Value {
+  const n = dayIndexUTC(y, m, d);
+  const back = new Date(n * 86400000);
+  if (back.getUTCMonth() !== m - 1 || back.getUTCDate() !== d) throw new Error(`${written} is not a real date`);
+  return { n, isDate: true };
+}
+
 function tryScanDate(src: string, i: number): { value: Value; end: number } | null {
   const rest = src.slice(i);
   const boundaryOk = (end: number) => {
@@ -456,15 +491,16 @@ function tryScanDate(src: string, i: number): { value: Value; end: number } | nu
     const end = i + iso[0].length;
     const m = +iso[2], d = +iso[3];
     if (boundaryOk(end) && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-      return { value: { n: dayIndexUTC(+iso[1], m, d), isDate: true }, end };
+      return { value: calendarDate(+iso[1], m, d, iso[0]), end };
     }
   }
   const slash = /^(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(rest);
   if (slash) {
     const end = i + slash[0].length;
     const d = +slash[1], m = +slash[2];
-    if (boundaryOk(end) && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
-      return { value: { n: dayIndexUTC(+slash[3], m, d), isDate: true }, end };
+    const inRange = m >= 1 && m <= 12 && d >= 1 && d <= 31;
+    if (boundaryOk(end) && (inRange || /^(19|20)/.test(slash[3]))) {
+      return { value: calendarDate(+slash[3], m, d, slash[0]), end };
     }
   }
   // Australian "1 Oct 2026" / "1 October 2026"
@@ -472,8 +508,8 @@ function tryScanDate(src: string, i: number): { value: Value; end: number } | nu
   if (named) {
     const mon = MONTH_INDEX[named[2].slice(0, 3).toLowerCase()];
     const end = i + named[0].length;
-    if (mon && boundaryOk(end) && +named[1] >= 1 && +named[1] <= 31) {
-      return { value: { n: dayIndexUTC(+named[3], mon, +named[1]), isDate: true }, end };
+    if (mon && boundaryOk(end)) {
+      return { value: calendarDate(+named[3], mon, +named[1], named[0]), end };
     }
   }
   return null;
@@ -562,21 +598,18 @@ function parsePadExpr(text: string, opts: { allowTrailingLabel?: boolean } = {})
     return v;
   }
   function parseFactor(): Value {
-    const base = parseUnary();
+    if (peek() && peek().t === "op" && (peek().v === "-" || peek().v === "+")) {
+      const op = next().v;
+      const v = parseFactor();
+      return op === "-" ? { ...v, n: -v.n } : v;
+    }
+    const base = parsePostfix();
     if (peek() && peek().t === "op" && peek().v === "^") {
       next();
       const exp = parseFactor();
       return { n: Math.pow(base.n, exp.n) };
     }
     return base;
-  }
-  function parseUnary(): Value {
-    if (peek() && peek().t === "op" && (peek().v === "-" || peek().v === "+")) {
-      const op = next().v;
-      const v = parseUnary();
-      return op === "-" ? { ...v, n: -v.n } : v;
-    }
-    return parsePostfix();
   }
   function parsePostfix(): Value {
     let v = parsePrimary();
