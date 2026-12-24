@@ -54,6 +54,12 @@ import "../../styles/site.css";
       </div>
     </form>
 
+    <p id="previous-notice" class="note-foot no-print" hidden>
+      Opening a shared link replaced your saved list; the earlier one is kept in this browser.
+      <button type="button" class="btn btn-ghost btn-sm" id="previous-switch">Switch to previous list</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="previous-discard">Discard previous lists</button>
+    </p>
+
     <div id="out" class="result" aria-live="polite"></div>
 
     <div id="actions" class="btn-row no-print" hidden>
@@ -71,7 +77,7 @@ import "../../styles/site.css";
   </div>
 
   <script>
-    import { packAdvanced, type CutPiece, type AdvancedBin, type LinearStock } from "../../scripts/site/binpack";
+    import { packAdvanced, convertLength, toCsv, keepPrevious, switchPrevious, type LengthUnit, type CutPiece, type AdvancedBin, type LinearStock } from "../../scripts/site/binpack";
     import { tickText } from "../../scripts/site/tick";
     import { brandedExport } from "../../scripts/site/export-brand";
 
@@ -145,7 +151,7 @@ import "../../styles/site.css";
 
     const projectState = () => { const state = readState(); return { version: 2, name: projectEl.value.trim() || "Cut list", material: materialEl.value.trim(), unit: unitEl.value, minOffcut: num(minOffcutEl.value), ...state }; };
     function syncProject() {
-      try { localStorage.setItem("vv_cutlist_1d_v2", JSON.stringify(projectState())); } catch { /* optional */ }
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(projectState())); } catch { /* optional */ }
     }
     function shareURL(): string {
       const bytes = new TextEncoder().encode(JSON.stringify(projectState())); let binary = "";
@@ -213,7 +219,7 @@ import "../../styles/site.css";
       if (!stocks.length || pieces.length === 0) { actions.hidden = true; return; }
 
       const result = packAdvanced(pieces, stocks, kerf, trim);
-      const { bins, oversize } = result;
+      const { bins, oversize, shortage } = result;
       const bars = bins.length;
       const totalStock = bins.reduce((s, b) => s + b.stock.length, 0);
       const used = bins.reduce((s, b) => s + b.used, 0);
@@ -250,6 +256,14 @@ import "../../styles/site.css";
           oversize.map((o) => `${o.name} ${fmt(o.length)}${u()}`).join(", ");
         out.append(w);
       }
+      if (shortage.length) {
+        const w = document.createElement("p");
+        w.className = "warn";
+        w.textContent =
+          `⚠ ${shortage.length} piece(s) not cut because the available stock quantity is used up: ` +
+          shortage.map((o) => `${o.name} ${fmt(o.length)}${u()}`).join(", ");
+        out.append(w);
+      }
 
       const wrap = document.createElement("div");
       wrap.className = "bars";
@@ -268,7 +282,7 @@ import "../../styles/site.css";
 
     function summary(): string {
       const { stocks, kerf, trim, pieces } = readState();
-      const { bins, oversize } = packAdvanced(pieces, stocks, kerf, trim);
+      const { bins, oversize, shortage } = packAdvanced(pieces, stocks, kerf, trim);
       const totalStock = bins.reduce((s, b) => s + b.stock.length, 0);
       const used = bins.reduce((s, b) => s + b.used, 0);
       const offcut = bins.reduce((s, b) => s + b.remaining, 0);
@@ -285,7 +299,9 @@ import "../../styles/site.css";
       });
       if (oversize.length)
         lines.push("", "Won't fit: " + oversize.map((o) => `${o.name} ${fmt(o.length)}${u()}`).join(", "));
-      lines.push("", "Reopen this list: " + location.href);
+      if (shortage.length)
+        lines.push("", "Not enough stock: " + shortage.map((o) => `${o.name} ${fmt(o.length)}${u()}`).join(", "));
+      lines.push("", "Reopen this list: " + shareURL());
       return lines.join("\n");
     }
 
@@ -297,8 +313,7 @@ import "../../styles/site.css";
     exportProjectBtn.addEventListener("click", () => download(`${projectEl.value.trim() || "cut-list"}.cutlist.json`, JSON.stringify(projectState(), null, 2), "application/json"));
     const exportCsvBtn = q<HTMLButtonElement>("#export-csv")!;
     exportCsvBtn.addEventListener("click", () => {
-      const esc = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
-      download(`${projectEl.value.trim() || "cut-list"}.csv`, [["Piece", "Length", "Qty", "Unit"], ...readState().pieces.map((piece) => [piece.name, piece.length, piece.qty, u()])].map((row) => row.map(esc).join(",")).join("\r\n"), "text/csv");
+      download(`${projectEl.value.trim() || "cut-list"}.csv`, toCsv([["Piece", "Length", "Qty", "Unit"], ...readState().pieces.map((piece) => [piece.name, piece.length, piece.qty, u()])]), "text/csv;charset=utf-8");
     });
     q<HTMLButtonElement>("#import-project")!.addEventListener("click", () => { const input = document.createElement("input"); input.type = "file"; input.accept = ".json,application/json"; input.addEventListener("change", async () => { const file = input.files?.[0]; if (!file) return; try { applyState(JSON.parse(await file.text())); } catch { alert("That is not a valid Cut List project."); } }); input.click(); });
     q<HTMLButtonElement>("#email")!.addEventListener("click", () => {
@@ -313,12 +328,57 @@ import "../../styles/site.css";
       } catch { /* the address bar already holds the share link */ }
     });
 
+    let shownUnit: LengthUnit = "mm";
+    function convertUnits() {
+      const next = unitEl.value as LengthUnit;
+      const convert = (value: string) => num(value) > 0 ? String(convertLength(num(value), shownUnit, next)) : value;
+      stocksEl.value = stocksEl.value.split(/[,\s]+/).filter(Boolean).map(convert).join(", ");
+      [kerfEl, trimEl, minOffcutEl, ...rowsEl.querySelectorAll<HTMLInputElement>(".r-len")].forEach((el) => { el.value = convert(el.value); });
+      shownUnit = next;
+      compute();
+    }
+
+    const SAVE_KEY = "vv_cutlist_1d_v2";
+    const PREVIOUS_KEY = SAVE_KEY + "_previous";
+    const readPrevious = (): string[] => {
+      try { const list = JSON.parse(localStorage.getItem(PREVIOUS_KEY) || "[]"); return Array.isArray(list) ? list : []; } catch { return []; }
+    };
+    const readSaved = (): string | null => { try { return localStorage.getItem(SAVE_KEY); } catch { return null; } };
+    const showPrevious = () => { q<HTMLElement>("#previous-notice")!.hidden = readPrevious().length === 0; };
+    function openShared(state: unknown): boolean {
+      const saved = readSaved();
+      try { applyState(state); } catch { return false; }
+      const opened = JSON.stringify(projectState());
+      try {
+        localStorage.setItem(PREVIOUS_KEY, JSON.stringify(keepPrevious(readPrevious(), saved, opened)));
+        // Only drop ?d= once the list is safely stored, or a refresh would lose it.
+        if (readSaved() === opened) {
+          const url = new URL(location.href); url.searchParams.delete("d");
+          history.replaceState(null, "", url);
+        }
+      } catch { /* storage is optional; the link stays in the address bar */ }
+      return true;
+    }
+    function wirePrevious() {
+      q<HTMLButtonElement>("#previous-switch")!.addEventListener("click", () => {
+        const { next, stack } = switchPrevious(readPrevious(), JSON.stringify(projectState()));
+        if (next === null) return;
+        try { applyState(JSON.parse(next)); localStorage.setItem(PREVIOUS_KEY, JSON.stringify(stack)); } catch { /* unreadable entry */ }
+      });
+      q<HTMLButtonElement>("#previous-discard")!.addEventListener("click", () => {
+        if (!confirm("Discard your previous lists?")) return;
+        try { localStorage.removeItem(PREVIOUS_KEY); } catch { /* */ }
+        showPrevious();
+      });
+      showPrevious();
+    }
+
     function applyState(state: any) {
       if (!state || !Array.isArray(state.stocks) || !Array.isArray(state.pieces)) throw new Error("bad project");
       projectEl.value = String(state.name || "Linear cut list").slice(0, 80); materialEl.value = String(state.material || "").slice(0, 80);
       stocksEl.value = state.stocks.map((stock: LinearStock) => stock.length).join(", "); stockQtyEl.value = state.stocks.map((stock: LinearStock) => stock.qty ?? 0).join(", "); stockCostEl.value = state.stocks.map((stock: LinearStock) => stock.cost ?? 0).join(", ");
       kerfEl.value = String(num(state.kerf ?? "3")); trimEl.value = String(num(state.trim ?? "0")); minOffcutEl.value = String(num(state.minOffcut ?? "300"));
-      unitEl.value = state.unit === "in" ? "in" : "mm"; rowsEl.textContent = "";
+      unitEl.value = state.unit === "in" ? "in" : "mm"; shownUnit = unitEl.value as LengthUnit; rowsEl.textContent = "";
       state.pieces.forEach((piece: CutPiece) => addRow(piece.name, String(piece.length), String(piece.qty)));
       compute();
     }
@@ -326,10 +386,14 @@ import "../../styles/site.css";
     function init() {
       let state: any = null; const encoded = new URLSearchParams(location.search).get("d");
       if (encoded) try { const binary = atob(encoded.replace(/-/g, "+").replace(/_/g, "/")); state = JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)))); } catch { /* */ }
-      if (!state) try { state = JSON.parse(localStorage.getItem("vv_cutlist_1d_v2") || "null"); } catch { /* */ }
-      applyState(state ?? { name: "Linear cut list", material: "42 × 19 DAR pine", unit: "mm", stocks: [{ name: "5400 mm", length: 5400, qty: 0, cost: 0 }], kerf: 3, trim: 5, minOffcut: 300, pieces: [{ name: "Stile", length: 2400, qty: 4 }, { name: "Rail", length: 760, qty: 6 }] });
+      if (!state || !openShared(state)) {
+        state = null;
+        try { state = JSON.parse(readSaved() || "null"); } catch { /* */ }
+        applyState(state ?? { name: "Linear cut list", material: "42 × 19 DAR pine", unit: "mm", stocks: [{ name: "5400 mm", length: 5400, qty: 0, cost: 0 }], kerf: 3, trim: 5, minOffcut: 300, pieces: [{ name: "Stile", length: 2400, qty: 4 }, { name: "Rail", length: 760, qty: 6 }] });
+      }
+      wirePrevious();
       [projectEl, materialEl, stocksEl, stockQtyEl, stockCostEl, kerfEl, trimEl, minOffcutEl].forEach((el) => el.addEventListener("input", compute));
-      unitEl.addEventListener("change", compute);
+      unitEl.addEventListener("change", convertUnits);
       console.log(
         "%c◳ Cut List Optimizer%c · built by hand, no trackers · vishvaddi.com",
         "font-weight:bold", "color:#888",

@@ -271,12 +271,23 @@ export function initPdf() {
     const marked = new Set(selected().map((page) => page.id)); const markAll = marked.size === 0
     out.getPages().forEach((page: any, index: number) => {
       const ref = refs[index]; if (!markAll && !marked.has(ref.id)) return
-      const { width, height } = page.getSize()
-      if (cropPt > 0 && width > cropPt * 2 && height > cropPt * 2) page.setCropBox(cropPt, cropPt, width - cropPt * 2, height - cropPt * 2)
-      if (footer) page.drawText(footer, { x: 30, y: 18, size: 8, font, color: L.rgb(0.28, 0.28, 0.28) })
-      if (number) { const text = `${index + 1} / ${refs.length}`; page.drawText(text, { x: width - 30 - font.widthOfTextAtSize(text, 8), y: 18, size: 8, font, color: L.rgb(0.28, 0.28, 0.28) }) }
-      if (sign) page.drawText(sign, { x: Math.max(30, width - 30 - font.widthOfTextAtSize(sign, 10)), y: 34, size: 10, font, color: L.rgb(0.08, 0.18, 0.4) })
-      if (stamp) page.drawText(stamp, { x: width / 2 - font.widthOfTextAtSize(stamp, 48) / 2, y: height / 2, size: 48, font, color: L.rgb(0.85, 0.1, 0.1), opacity: 0.16, rotate: L.degrees(30) })
+      const size = page.getSize()
+      if (cropPt > 0 && size.width > cropPt * 2 && size.height > cropPt * 2) page.setCropBox(cropPt, cropPt, size.width - cropPt * 2, size.height - cropPt * 2)
+      // Marks are placed from the visible bottom-left, after crop box and /Rotate.
+      const box = page.getCropBox()
+      const angle = (((page.getRotation().angle || 0) % 360) + 360) % 360
+      const [width, height] = angle % 180 ? [box.height, box.width] : [box.width, box.height]
+      const at = (u: number, v: number, tilt = 0) => {
+        const rotate = L.degrees(angle + tilt)
+        if (angle === 90) return { x: box.x + box.width - v, y: box.y + u, rotate }
+        if (angle === 180) return { x: box.x + box.width - u, y: box.y + box.height - v, rotate }
+        if (angle === 270) return { x: box.x + v, y: box.y + box.height - u, rotate }
+        return { x: box.x + u, y: box.y + v, rotate }
+      }
+      if (footer) page.drawText(footer, { ...at(30, 18), size: 8, font, color: L.rgb(0.28, 0.28, 0.28) })
+      if (number) { const text = `${index + 1} / ${refs.length}`; page.drawText(text, { ...at(width - 30 - font.widthOfTextAtSize(text, 8), 18), size: 8, font, color: L.rgb(0.28, 0.28, 0.28) }) }
+      if (sign) page.drawText(sign, { ...at(Math.max(30, width - 30 - font.widthOfTextAtSize(sign, 10)), 34), size: 10, font, color: L.rgb(0.08, 0.18, 0.4) })
+      if (stamp) page.drawText(stamp, { ...at(width / 2 - font.widthOfTextAtSize(stamp, 48) / 2, height / 2, 30), size: 48, font, color: L.rgb(0.85, 0.1, 0.1), opacity: 0.16 })
     })
     if (branded) await stampPdf(out)
     return out.save({ useObjectStreams: true })

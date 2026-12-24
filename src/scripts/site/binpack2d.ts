@@ -48,6 +48,7 @@ export interface Pack2DOptions {
 export interface Pack2DResult {
   sheets: Sheet2D[]
   oversize: { name: string; w: number; h: number; material: string }[]
+  shortage: { name: string; w: number; h: number; material: string }[]
   sheetW: number
   sheetH: number
   usedArea: number
@@ -61,6 +62,9 @@ interface Rect { x: number; y: number; w: number; h: number }
 interface WorkSheet { stock: Stock2D; free: Rect[]; parts: Placed2D[] }
 interface Item { name: string; w: number; h: number; material: string; canRotate: boolean; edge?: string }
 interface Placement { sheet: WorkSheet; freeIndex: number; w: number; h: number; rot: boolean; score: number }
+
+// Fit tolerance for decimal sizes.
+const EPS = 0.001
 
 const cleanMaterial = (value?: string) => value?.trim().toLowerCase() ?? ''
 
@@ -106,16 +110,21 @@ function runPack(items: Item[], stocks: Stock2D[], options: Pack2DOptions, order
   const trim = Math.max(0, options.trim)
   const sheets: WorkSheet[] = []
   const oversize: Pack2DResult['oversize'] = []
+  const shortage: Pack2DResult['shortage'] = []
   const opened = new Map<number, number>()
+
+  const fitsStock = (item: Item, stock: Stock2D): boolean => {
+    if (!fitsMaterial(item, stock)) return false
+    const usableW = stock.w - trim * 2, usableH = stock.h - trim * 2
+    return orientations(item, options.allowRotate).some((o) => o.w <= usableW + EPS && o.h <= usableH + EPS)
+  }
 
   const openStock = (item: Item): WorkSheet | null => {
     const candidates = stocks
       .map((stock, index) => ({ stock, index }))
       .filter(({ stock, index }) => {
-        if (!fitsMaterial(item, stock)) return false
         if (stock.qty > 0 && (opened.get(index) ?? 0) >= stock.qty) return false
-        const usableW = stock.w - trim * 2, usableH = stock.h - trim * 2
-        return orientations(item, options.allowRotate).some((o) => o.w <= usableW && o.h <= usableH)
+        return fitsStock(item, stock)
       })
       .sort((a, b) => {
         if (options.strategy === 'fewest-sheets') return b.stock.w * b.stock.h - a.stock.w * a.stock.h
@@ -141,7 +150,7 @@ function runPack(items: Item[], stocks: Stock2D[], options: Pack2DOptions, order
       if (!fitsMaterial(item, sheet.stock)) return
       sheet.free.forEach((free, freeIndex) => {
         for (const o of orientations(item, options.allowRotate)) {
-          if (o.w > free.w || o.h > free.h) continue
+          if (o.w > free.w + EPS || o.h > free.h + EPS) continue
           const waste = free.w * free.h - o.w * o.h
           const shortSide = Math.min(free.w - o.w, free.h - o.h)
           const score = options.strategy === 'least-waste' ? waste : shortSide * 1e6 + waste
@@ -155,7 +164,8 @@ function runPack(items: Item[], stocks: Stock2D[], options: Pack2DOptions, order
       if (openedSheet) inspect(openedSheet)
     }
     if (!best) {
-      oversize.push({ name: item.name, w: item.w, h: item.h, material: item.material })
+      const unplaced = stocks.some((stock) => fitsStock(item, stock)) ? shortage : oversize
+      unplaced.push({ name: item.name, w: item.w, h: item.h, material: item.material })
       continue
     }
     const choice = best as Placement
@@ -182,6 +192,7 @@ function runPack(items: Item[], stocks: Stock2D[], options: Pack2DOptions, order
   return {
     sheets: finished,
     oversize,
+    shortage,
     sheetW: stocks[0]?.w ?? 0,
     sheetH: stocks[0]?.h ?? 0,
     usedArea: finished.reduce((sum, sheet) => sum + sheet.usedArea, 0),
@@ -207,7 +218,7 @@ export function optimise2d(parts: Part2D[], stocks: Stock2D[], options: Pack2DOp
   const modes = options.strategy === 'fast' ? [0] : [0, 1, 2, 3]
   const results = modes.map((mode) => runPack(items, stocks.filter((stock) => stock.w > 0 && stock.h > 0), options, mode))
   return results.sort((a, b) => {
-    const unfit = a.oversize.length - b.oversize.length
+    const unfit = a.oversize.length + a.shortage.length - b.oversize.length - b.shortage.length
     if (unfit) return unfit
     if (options.strategy === 'least-waste') return a.wasteArea - b.wasteArea || a.sheets.length - b.sheets.length
     return a.sheets.length - b.sheets.length || a.wasteArea - b.wasteArea

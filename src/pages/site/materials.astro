@@ -638,10 +638,10 @@ import "../../styles/site.css";
           },
           {
             id: "mortar", title: "Mortar (premix)",
-            blurb: "Rough guide ≈ 0.6 × 20 kg bags per m² of brickwork.",
+            blurb: "20 kg premix bags, one brick thick with 10 mm joints. Allow about 2.4 per m² for standard bricks, or 1.25 for 390 × 190 blocks. Coverage varies by product, so check the bag. No waste included.",
             fields: [
               { id: "area", label: "Brickwork area (m²)", def: "15", min: "0", step: "0.1" },
-              { id: "rate", label: "Bags / m²", def: "0.6", min: "0.05", step: "0.05" },
+              { id: "rate", label: "Bags / m²", def: "2.4", min: "0.05", step: "0.05" },
             ],
             compute: (v) => (v.area <= 0 ? null : { rows: [[f0(up(v.area * v.rate)), "× 20 kg bags"]] }),
           },

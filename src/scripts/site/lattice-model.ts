@@ -257,25 +257,62 @@ export function removeSubgrid(root: LatticeGrid, id: string): void {
   if (loc) delete loc.cell.grid
 }
 
+function colName(index: number): string {
+  let name = ''
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) name = String.fromCharCode(65 + (n - 1) % 26) + name
+  return name
+}
+
+const REF = /(\$?)([A-Z]+)(\$?)(\d+)(?::(\$?)([A-Z]+)(\$?)(\d+))?/gi
+
+function shiftRefs(grid: LatticeGrid, axis: 'row' | 'col', at: number, delta: 1 | -1): void {
+  const read = (col: string, row: string) => axis === 'row' ? Number(row) - 1 : colIndex(col)
+  const write = (abs1: string, col: string, abs2: string, row: string, index: number) => axis === 'row'
+    ? `${abs1}${col}${abs2}${index + 1}`
+    : `${abs1}${index === colIndex(col) ? col : colName(index)}${abs2}${row}`
+  // A range endpoint sitting on a deleted line stays put at its start and pulls back at its end.
+  const shift = (index: number, isEnd: boolean) =>
+    index > at || (index === at && (delta === 1 || isEnd)) ? index + delta : index
+  for (const row of grid.rows) for (const cell of row) {
+    if (!cell.text.startsWith('=')) continue
+    cell.text = cell.text.replace(REF, (_all, a1: string, c1: string, a2: string, r1: string, a3?: string, c2?: string, a4?: string, r2?: string) => {
+      const first = read(c1, r1)
+      const last = c2 === undefined ? first : read(c2, r2!)
+      if (delta === -1 && first === at && last === at) return '#REF!'
+      if (c2 === undefined) return write(a1, c1, a2, r1, shift(first, false))
+      return `${write(a1, c1, a2, r1, shift(first, first > last))}:${write(a3!, c2, a4!, r2!, shift(last, last >= first))}`
+    })
+  }
+}
+
 export function insertRow(grid: LatticeGrid, at: number): void {
-  grid.rows.splice(Math.max(0, Math.min(at, grid.rows.length)), 0,
-    Array.from({ length: grid.cols }, () => newCell()))
+  const i = Math.max(0, Math.min(at, grid.rows.length))
+  shiftRefs(grid, 'row', i, 1)
+  grid.rows.splice(i, 0, Array.from({ length: grid.cols }, () => newCell()))
+  recalculate(grid)
 }
 
 export function deleteRow(grid: LatticeGrid, at: number): void {
-  if (grid.rows.length > 1 && at >= 0 && at < grid.rows.length) grid.rows.splice(at, 1)
+  if (grid.rows.length <= 1 || at < 0 || at >= grid.rows.length) return
+  grid.rows.splice(at, 1)
+  shiftRefs(grid, 'row', at, -1)
+  recalculate(grid)
 }
 
 export function insertCol(grid: LatticeGrid, at: number): void {
   const i = Math.max(0, Math.min(at, grid.cols))
+  shiftRefs(grid, 'col', i, 1)
   grid.cols++
   for (const row of grid.rows) row.splice(i, 0, newCell())
+  recalculate(grid)
 }
 
 export function deleteCol(grid: LatticeGrid, at: number): void {
   if (grid.cols <= 1 || at < 0 || at >= grid.cols) return
   grid.cols--
   for (const row of grid.rows) row.splice(at, 1)
+  shiftRefs(grid, 'col', at, -1)
+  recalculate(grid)
 }
 
 /** Swap a cell with its neighbour (Ctrl+arrow move). */

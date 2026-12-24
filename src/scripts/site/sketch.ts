@@ -18,15 +18,31 @@ export function initSketch() {
     ctx!.fillStyle = "#ffffff";
     ctx!.fillRect(0, 0, r.width, r.height);
   }
-  function fit() {
+  const sheetSize = () => {
     const r = canvas!.getBoundingClientRect();
     const dpr = Math.min(devicePixelRatio || 1, 2);
-    canvas!.width = Math.max(1, Math.round(r.width * dpr));
-    canvas!.height = Math.max(1, Math.round(r.height * dpr));
+    return { dpr, w: Math.max(1, Math.round(r.width * dpr)), h: Math.max(1, Math.round(r.height * dpr)) };
+  };
+  // Holds marks that fall outside the pad after a rotation, so turning back restores them.
+  let kept = document.createElement("canvas");
+  function keep() {
+    const next = document.createElement("canvas");
+    next.width = Math.max(kept.width, canvas!.width);
+    next.height = Math.max(kept.height, canvas!.height);
+    const k = next.getContext("2d")!;
+    k.drawImage(kept, 0, 0);
+    k.drawImage(canvas!, 0, 0);
+    kept = next;
+  }
+  function fit() {
+    const { dpr, w, h } = sheetSize();
+    canvas!.width = w;
+    canvas!.height = h;
     ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx!.lineCap = "round";
     ctx!.lineJoin = "round";
     paintWhite();
+    ctx!.drawImage(kept, 0, 0, kept.width / dpr, kept.height / dpr);
   }
   const pos = (e: PointerEvent) => {
     const r = canvas!.getBoundingClientRect();
@@ -74,7 +90,7 @@ export function initSketch() {
   const brush = document.getElementById("brush") as HTMLInputElement | null;
   brush?.addEventListener("input", () => { size = parseInt(brush.value, 10) || 3; });
   document.getElementById("eraser")?.addEventListener("click", () => setEraser(!erasing));
-  document.getElementById("clear")?.addEventListener("click", () => { if (confirm("Clear the sketch?")) fit(); });
+  document.getElementById("clear")?.addEventListener("click", () => { if (confirm("Clear the sketch?")) { kept = document.createElement("canvas"); fit(); } });
   document.getElementById("png")?.addEventListener("click", () => {
     canvas.toBlob((blob) => {
       if (blob) download(`sketch-${new Date().toISOString().slice(0, 10)}.png`, URL.createObjectURL(blob));
@@ -97,4 +113,10 @@ export function initSketch() {
   });
 
   fit();
+  new ResizeObserver(() => {
+    const { w, h } = sheetSize();
+    if (!canvas.getBoundingClientRect().width || (w === canvas.width && h === canvas.height)) return;
+    keep();
+    fit();
+  }).observe(canvas);
 }

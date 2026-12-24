@@ -6,7 +6,7 @@
 // Pure functions only (no DOM) so this module works from an in-browser
 // <script> tag and from Astro's build-time (Node) getStaticPaths alike.
 
-export const up = (n: number) => Math.max(0, Math.ceil(n));
+export const up = (n: number) => Math.max(0, Math.ceil(+n.toPrecision(12)));
 export const pct = (waste: number) => 1 + (waste || 0) / 100;
 
 export interface PaintInput {

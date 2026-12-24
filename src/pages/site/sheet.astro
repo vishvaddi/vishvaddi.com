@@ -38,6 +38,12 @@ import "../../styles/site.css";
       <div class="btn-row no-print"><button type="button" class="btn btn-ghost btn-sm" id="add-row">+ Add part</button></div>
     </form>
 
+    <p id="previous-notice" class="note-foot no-print" hidden>
+      Opening a shared link replaced your saved list; the earlier one is kept in this browser.
+      <button type="button" class="btn btn-ghost btn-sm" id="previous-switch">Switch to previous list</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="previous-discard">Discard previous lists</button>
+    </p>
+
     <div id="out" class="result" aria-live="polite"></div>
 
     <div id="actions" class="btn-row no-print" hidden>
@@ -54,6 +60,7 @@ import "../../styles/site.css";
 
   <script>
     import { optimise2d, type Part2D, type Stock2D, type Pack2DOptions } from "../../scripts/site/binpack2d";
+    import { toCsv, keepPrevious, switchPrevious } from "../../scripts/site/binpack";
     import { tickText } from "../../scripts/site/tick";
     import { auFmt } from "../../scripts/site/calc";
     import { brandedExport } from "../../scripts/site/export-brand";
@@ -147,7 +154,7 @@ import "../../styles/site.css";
     });
 
     function syncProject() {
-      try { localStorage.setItem("vv_cutlist_2d_v2", JSON.stringify(projectState())); } catch { /* storage is optional */ }
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(projectState())); } catch { /* storage is optional */ }
     }
 
     function shareURL(): string {
@@ -233,8 +240,15 @@ import "../../styles/site.css";
       if (res.oversize.length) {
         const w = document.createElement("p");
         w.className = "warn";
-        w.textContent = `⚠ ${res.oversize.length} part(s) bigger than the sheet won't fit: ` +
+        w.textContent = `⚠ ${res.oversize.length} part(s) too big for any matching sheet: ` +
           res.oversize.map((o) => `${o.name} ${auFmt(o.w)}×${auFmt(o.h)}`).join(", ");
+        out.append(w);
+      }
+      if (res.shortage.length) {
+        const w = document.createElement("p");
+        w.className = "warn";
+        w.textContent = `⚠ ${res.shortage.length} part(s) not placed because the sheet stock quantity is used up: ` +
+          res.shortage.map((o) => `${o.name} ${auFmt(o.w)}×${auFmt(o.h)}`).join(", ");
         out.append(w);
       }
 
@@ -261,10 +275,9 @@ import "../../styles/site.css";
     saveProjectBtn.addEventListener("click", () => download(`${projectEl.value.trim() || "cut-list"}.cutlist.json`, JSON.stringify(projectState(), null, 2), "application/json"));
     const exportCsvBtn = q<HTMLButtonElement>("#export-csv")!;
     exportCsvBtn.addEventListener("click", () => {
-      const esc = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
       const rows = [["Part", "Width mm", "Height mm", "Qty", "Material", "Grain locked", "Edge banding"],
         ...readParts().map((part) => [part.name, part.w, part.h, part.qty, part.material, part.grain ? "yes" : "no", part.edge])];
-      download(`${projectEl.value.trim() || "cut-list"}.csv`, rows.map((row) => row.map(esc).join(",")).join("\r\n"), "text/csv");
+      download(`${projectEl.value.trim() || "cut-list"}.csv`, toCsv(rows), "text/csv;charset=utf-8");
     });
     q<HTMLButtonElement>("#load-project")!.addEventListener("click", () => {
       const input = document.createElement("input"); input.type = "file"; input.accept = ".json,application/json";
@@ -274,6 +287,41 @@ import "../../styles/site.css";
     q<HTMLButtonElement>("#copy")!.addEventListener("click", async () => {
       try { await navigator.clipboard.writeText(shareURL()); const c = q<HTMLElement>("#copied")!; c.hidden = false; setTimeout(() => (c.hidden = true), 1800); } catch { /* */ }
     });
+
+    const SAVE_KEY = "vv_cutlist_2d_v2";
+    const PREVIOUS_KEY = SAVE_KEY + "_previous";
+    const readPrevious = (): string[] => {
+      try { const list = JSON.parse(localStorage.getItem(PREVIOUS_KEY) || "[]"); return Array.isArray(list) ? list : []; } catch { return []; }
+    };
+    const readSaved = (): string | null => { try { return localStorage.getItem(SAVE_KEY); } catch { return null; } };
+    const showPrevious = () => { q<HTMLElement>("#previous-notice")!.hidden = readPrevious().length === 0; };
+    function openShared(state: unknown): boolean {
+      const saved = readSaved();
+      try { applyState(state); } catch { return false; }
+      const opened = JSON.stringify(projectState());
+      try {
+        localStorage.setItem(PREVIOUS_KEY, JSON.stringify(keepPrevious(readPrevious(), saved, opened)));
+        // Only drop ?d= once the list is safely stored, or a refresh would lose it.
+        if (readSaved() === opened) {
+          const url = new URL(location.href); url.searchParams.delete("d");
+          history.replaceState(null, "", url);
+        }
+      } catch { /* storage is optional; the link stays in the address bar */ }
+      return true;
+    }
+    function wirePrevious() {
+      q<HTMLButtonElement>("#previous-switch")!.addEventListener("click", () => {
+        const { next, stack } = switchPrevious(readPrevious(), JSON.stringify(projectState()));
+        if (next === null) return;
+        try { applyState(JSON.parse(next)); localStorage.setItem(PREVIOUS_KEY, JSON.stringify(stack)); } catch { /* unreadable entry */ }
+      });
+      q<HTMLButtonElement>("#previous-discard")!.addEventListener("click", () => {
+        if (!confirm("Discard your previous lists?")) return;
+        try { localStorage.removeItem(PREVIOUS_KEY); } catch { /* */ }
+        showPrevious();
+      });
+      showPrevious();
+    }
 
     function applyState(state: any) {
       if (!state || !Array.isArray(state.stocks) || !Array.isArray(state.parts)) throw new Error("bad project");
@@ -294,13 +342,17 @@ import "../../styles/site.css";
         const binary = atob(encoded.replace(/-/g, "+").replace(/_/g, "/"));
         state = JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0))));
       } catch { /* fall through to local/default */ }
-      if (!state) try { state = JSON.parse(localStorage.getItem("vv_cutlist_2d_v2") || "null"); } catch { /* */ }
-      if (state) applyState(state);
-      else applyState({ name: "Joinery cut list", stocks: [{ name: "2400 × 1200", w: 2400, h: 1200, qty: 0, material: "18 mm white MDF", cost: 0 }], parts: [
+      const opened = !!state && openShared(state);
+      if (!opened) {
+        state = null;
+        try { state = JSON.parse(readSaved() || "null"); } catch { /* */ }
+      }
+      if (!opened) applyState(state ?? { name: "Joinery cut list", stocks: [{ name: "2400 × 1200", w: 2400, h: 1200, qty: 0, material: "18 mm white MDF", cost: 0 }], parts: [
         { name: "Door", w: 597, h: 720, qty: 4, material: "18 mm white MDF", grain: true, edge: "T,R,B,L" },
         { name: "Shelf", w: 564, h: 300, qty: 8, material: "18 mm white MDF", edge: "F" },
         { name: "Side", w: 300, h: 720, qty: 6, material: "18 mm white MDF", grain: true, edge: "F" },
       ], options: { kerf: 3, trim: 10, allowRotate: true, strategy: "balanced" } });
+      wirePrevious();
       [projectEl, kerfEl, trimEl].forEach((el) => el.addEventListener("input", compute));
       [rotEl, strategyEl].forEach((el) => el.addEventListener("change", compute));
     }
