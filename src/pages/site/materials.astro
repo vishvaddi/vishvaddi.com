@@ -20,8 +20,11 @@ import "../../styles/site.css";
     </div>
 
     <div class="btn-row no-print">
-      <button type="button" class="btn" id="print">Save as PDF</button>
+      <button type="button" class="btn" id="copy-result">Copy result</button>
+      <button type="button" class="btn btn-ghost" id="copy-link">Copy link</button>
+      <button type="button" class="btn btn-ghost" id="print">Print</button>
       <button type="button" class="btn btn-ghost" id="email">Email to myself</button>
+      <button type="button" class="btn btn-ghost" id="reset">Reset</button>
     </div>
 
     <section class="mat-jobs no-print">
@@ -79,9 +82,8 @@ import "../../styles/site.css";
   </div>
 
   <script>
-    import { mountCalcs, wireActions, type CalcSpec } from "../../scripts/site/calc";
-    import { instantTicks } from "../../scripts/site/tick";
-    import {
+    import { mountCalcs, wireActions, applyCalcLink, type CalcSpec } from "../../scripts/site/calc";
+        import {
       up, pct,
       paintNetArea, paintLitres,
       sheetArea, sheetCount,
@@ -715,24 +717,16 @@ import "../../styles/site.css";
     // The /site/materials/<family> answer pages link back here with
     // ?calc=<spec id>&<field id>=<value>&... so "change the numbers" lands
     // pre-filled instead of dumping visitors back on the generic defaults.
-    const params = new URLSearchParams(location.search);
-    const wantCalc = params.get("calc");
+    const persisted = wireActions(root, "Material calculators", undefined, { persist: "materials" });
+    const wantCalc = new URLSearchParams(location.search).get("calc");
     if (wantCalc) {
       const groupIdx = groups.findIndex((g) => g.specs.some((s) => s.id === wantCalc));
       if (groupIdx >= 0) {
         if (groupIdx !== 0) buttons[groupIdx].click();
-        instantTicks(() => {
-          for (const [key, value] of params) {
-            if (key === "calc") continue;
-            const input = document.getElementById(`${wantCalc}-${key}`) as HTMLInputElement | null;
-            if (input) { input.value = value; input.dispatchEvent(new Event("input", { bubbles: true })); }
-          }
-        });
+        applyCalcLink(root, persisted);
         document.getElementById(wantCalc)?.scrollIntoView({ block: "start" });
       }
     }
-
-    wireActions(root, "Material calculators");
 
     // Timber span lookup (indicative single-span maxima, metres) — folded in from
     // the former /site/span tool; kept as its own selects-driven section because
@@ -833,12 +827,12 @@ import "../../styles/site.css";
     .mat-span { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--site-line-strong); }
     .mat-span h2 { font-size: 1rem; margin: 0 0 0.3rem; }
     .span-src { margin-top: 0.6rem; font-size: 0.85rem; color: var(--muted); }
-    .span-warn { background: color-mix(in srgb, #b42318 10%, transparent); border: 1px solid color-mix(in srgb, #b42318 45%, var(--rule)); border-radius: var(--radius); padding: 0.75rem 1rem; margin: 1rem 0; font-size: 0.9rem; }
+    .span-warn { background: color-mix(in srgb, var(--accent-dark) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent-dark) 45%, var(--rule)); border-radius: var(--radius); padding: 0.75rem 1rem; margin: 1rem 0; font-size: 0.9rem; }
     .span-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: var(--gap-2); margin: 1.25rem 0; }
     .span-f { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.8rem; color: var(--muted); }
     .span-f select { border: 1px solid var(--rule); border-radius: var(--radius-sm); background: var(--bg); color: var(--fg); font-family: var(--font-sans); font-size: 1rem; }
     .span-out { padding: 1.25rem; border: 1px solid var(--rule); border-radius: var(--radius); background: var(--code-bg); text-align: center; }
-    .span-big { font-family: var(--font-mono); font-size: 2.6rem; font-weight: 800; color: var(--site-accent, #2c63d6); line-height: 1; }
+    .span-big { font-family: var(--font-mono); font-size: 2.6rem; font-weight: 800; color: var(--site-accent); line-height: 1; }
     .span-lbl { margin-top: 0.4rem; font-size: 0.9rem; }
     .span-note { margin-top: 0.3rem; font-size: 0.8rem; color: var(--muted); }
   </style>

@@ -24,7 +24,7 @@ import "../../styles/site.css";
     <div class="btn-row no-print" style="align-items:center;">
       <button type="button" class="btn" id="rec">Record</button>
       <button type="button" class="btn btn-ghost" id="stamp">+ Timestamp</button>
-      <span id="rec-status" style="color:var(--muted);font-size:0.9rem"></span>
+      <span id="rec-status" role="status" style="color:var(--muted);font-size:0.9rem"></span>
     </div>
     <label class="no-print" style="display:flex;align-items:center;gap:0.5rem;font-size:0.9rem;color:var(--muted);margin-top:0.5rem">
       <input type="checkbox" id="keep-audio" />
@@ -33,15 +33,16 @@ import "../../styles/site.css";
 
     <p id="no-speech" class="warn" hidden>Live transcription isn't supported in this browser — try Chrome, Edge or Safari. You can still record audio and type notes.</p>
     <div class="interim" id="interim"></div>
-    <textarea id="transcript" placeholder="Your words appear here as you speak — and you can edit freely."></textarea>
+    <textarea id="transcript" aria-label="Transcript" placeholder="Your words appear here as you speak — and you can edit freely."></textarea>
 
     <div class="btn-row no-print">
       <button type="button" class="btn btn-ghost" id="txt">Download .txt</button>
       <button type="button" class="btn btn-ghost" id="dl-audio" hidden>Download audio</button>
       <button type="button" class="btn btn-ghost" id="email">Email to myself</button>
-      <button type="button" class="btn btn-ghost" id="copy">Copy</button>
+      <button type="button" class="btn btn-ghost" id="copy">Copy result</button>
       <button type="button" class="btn btn-ghost" id="clear">Clear</button>
     </div>
+    <p class="disclosure">Your notes are saved in this browser only so they survive a reload. Clear removes them.</p>
 
     <section class="capture-panel no-print" aria-labelledby="capture-title">
       <p class="eyebrow">Guided site capture / local only</p>
@@ -88,5 +89,5 @@ import "../../styles/site.css";
   .capture-card { padding: 0.5rem; border: 1px solid var(--rule); border-radius: var(--radius-sm); }
   .capture-card img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--radius-sm); }
   .capture-card input { width: 100%; margin-top: 0.4rem; }
-  .capture-card button { margin-top: 0.35rem; border: 0; background: none; color: var(--muted); text-decoration: underline; }
+  .capture-card button { min-height: 40px; margin-top: 0.35rem; border: 0; background: none; color: var(--muted); text-decoration: underline; }
 </style>

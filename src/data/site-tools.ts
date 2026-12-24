@@ -21,7 +21,7 @@ export interface SiteTool {
 }
 
 const RAW_SITE_TOOLS: Omit<SiteTool, 'problem' | 'promise'>[] = [
-  { href: '/site/investment', title: 'Investment Frequency', shortTitle: 'Investing', icon: '📈', description: 'Compare purchase intervals, brokerage and savings interest with a finite-horizon AUD calculator.', category: 'Finance', aliases: 'invest investment brokerage shares etf savings frequency fortnight compound calculator' },
+  { href: '/site/investment', title: 'Investment Frequency', shortTitle: 'Investing', icon: '💹', description: 'Compare purchase intervals, brokerage and savings interest with a finite-horizon AUD calculator.', category: 'Finance', aliases: 'invest investment brokerage shares etf savings frequency fortnight compound calculator' },
   { href: '/site/calc', title: 'Calculator', shortTitle: 'Calculator', icon: '🧮', description: 'Expression pad and a takeoff notepad: variables, units, GST, percentages, running totals.', category: 'Estimate', aliases: 'maths arithmetic percentage formula notepad tape soulver calctape takeoff estimate notes', quick: true },
   { href: '/site/convert', title: 'Unit Converter', shortTitle: 'Converter', icon: '🔁', description: 'Metric, imperial, pressure, data and live currency conversion.', category: 'Estimate', aliases: 'mm inches metres feet aud usd temperature', quick: true },
   { href: '/site/materials', title: 'Material Calculators', shortTitle: 'Materials', icon: '🧱', description: 'Paint, tiles, plasterboard, concrete, footings, timber and roofing quantities.', category: 'Estimate', aliases: 'quantity takeoff paint tile concrete plasterboard footing weight density board feet timber sheathing roof tiles bricks blocks span joist rafter ceiling member timber' },
@@ -37,7 +37,7 @@ const RAW_SITE_TOOLS: Omit<SiteTool, 'problem' | 'promise'>[] = [
   { href: '/site/sketch', title: 'Sketchpad', shortTitle: 'Sketchpad', icon: '✏️', description: 'Quick site marks and mark-ups with PNG export.', category: 'Site', aliases: 'draw markup annotate plan' },
   { href: '/site/gauges', title: 'Phone Tools', shortTitle: 'Phone Tools', icon: '📱', description: 'Spirit level, angle finder and sound meter.', category: 'Site', aliases: 'sensor level inclinometer decibel android' },
   { href: '/site/pdf', title: 'PDF Toolkit', shortTitle: 'PDF Toolkit', icon: '📄', description: 'Merge, split, organise, mark up and issue PDF documents.', category: 'Project', aliases: 'editor merge split compress sign watermark pages', quick: true },
-  { href: '/site/quickref', title: 'Reference', shortTitle: 'Reference', icon: '📐', description: 'Searchable site dimensions, rules of thumb, standards and NCC links.', category: 'Site', aliases: 'stairs barriers heights falls courses ncc standards australia links reference' },
+  { href: '/site/quickref', title: 'Reference', shortTitle: 'Reference', icon: '📖', description: 'Searchable site dimensions, rules of thumb, standards and NCC links.', category: 'Site', aliases: 'stairs barriers heights falls courses ncc standards australia links reference' },
 ]
 
 const POSITIONING: Record<string, [problem: string, promise: string]> = {
@@ -65,3 +65,9 @@ export const SITE_TOOLS: SiteTool[] = RAW_SITE_TOOLS.map((tool) => ({
   problem: POSITIONING[tool.href][0],
   promise: POSITIONING[tool.href][1],
 }))
+
+// Second modes of a tool: listed on the hub, left out of the rail so it stays one entry per tool.
+export const SITE_TOOL_MODES: Pick<SiteTool, 'href' | 'title' | 'description' | 'category' | 'aliases'>[] = [
+  { href: '/site/notepad', title: 'Calculation Notepad', description: 'Takeoff lines with variables, units, GST, dates and running totals.', category: 'Estimate', aliases: 'calc notes takeoff soulver tape' },
+  { href: '/site/cut-list', title: 'Linear Cut List', description: 'Pack timber, trim and tube lengths into stock with the least waste.', category: 'Estimate', aliases: '1d cut list timber length offcut kerf' },
+]

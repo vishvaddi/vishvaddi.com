@@ -3,6 +3,8 @@
 // shares one add/edit/delete/export engine. Stored in localStorage only; CSP
 // clean (all output via textContent, never innerHTML of user data).
 import { download, auFmt } from "./calc";
+import { writeKey } from "./store";
+import { copyText, showUndo, takeOut, watchFields } from "./ux";
 
 type FieldType = "text" | "number" | "date" | "textarea" | "select";
 interface Field { key: string; label: string; type: FieldType; options?: string[] }
@@ -84,8 +86,12 @@ function load(id: string): Rec[] {
     return [];
   }
 }
+const cache = new Map<string, Rec[]>();
+const records = (id: string): Rec[] => cache.get(id) ?? load(id);
+if (typeof window !== "undefined") window.addEventListener("storage", (e) => { if (e.key?.startsWith("vv_rec_")) cache.delete(e.key.slice(7)); });
 function save(id: string, recs: Rec[]): void {
-  try { localStorage.setItem("vv_rec_" + id, JSON.stringify(recs)); } catch { /* ignore */ }
+  cache.set(id, recs);
+  writeKey("vv_rec_" + id, JSON.stringify(recs));
 }
 function uid(): string {
   return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -95,6 +101,8 @@ export function initRecords(): void {
   const root = document.getElementById("rec-app");
   if (!root) return;
   let activeIdx = 0;
+  let refresh = (): void => {};
+  watchFields();
 
   const tabs = mk("div", "rec-tabs no-print");
   TYPES.forEach((t, i) => {
@@ -118,7 +126,7 @@ export function initRecords(): void {
   function renderBody(): void {
     const type = TYPES[activeIdx];
     body.textContent = "";
-    let recs = load(type.id);
+    let recs = records(type.id);
     let editingId: string | null = null;
 
     // ── Add / edit form ──
@@ -127,7 +135,8 @@ export function initRecords(): void {
     const fieldsWrap = mk("div", "calc-fields");
     for (const f of type.fields) {
       const wrap = mk("div", "field");
-      wrap.append(mk("label", undefined, f.label));
+      const label = mk("label", undefined, f.label) as HTMLLabelElement;
+      wrap.append(label);
       let input: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
       if (f.type === "textarea") {
         const ta = document.createElement("textarea");
@@ -145,9 +154,14 @@ export function initRecords(): void {
       } else {
         const inp = document.createElement("input");
         inp.type = f.type;
+        if (f.type === "number") inp.inputMode = "decimal";
+        if (f.key === "phone") { inp.type = "tel"; inp.inputMode = "tel"; }
+        if (f.key === "email") { inp.type = "email"; inp.inputMode = "email"; }
         input = inp;
       }
       inputs[f.key] = input;
+      input.id = `rec-${type.id}-${f.key}`;
+      label.htmlFor = input.id;
       wrap.append(input);
       fieldsWrap.append(wrap);
     }
@@ -195,14 +209,18 @@ export function initRecords(): void {
     clearBtn.textContent = "Clear all";
     clearBtn.addEventListener("click", () => {
       if (!recs.length) return;
-      if (confirm(`Delete all ${type.title.toLowerCase()} records? This can't be undone.`)) {
-        recs = [];
-        save(type.id, recs);
-        clearForm();
-        renderList();
-      }
+      remove(() => true, `Cleared all ${type.title.toLowerCase()}.`);
+      clearForm();
     });
-    exportRow.append(exportBtn, clearBtn);
+    const copyBtn = mk("button", "btn btn-sm") as HTMLButtonElement;
+    copyBtn.type = "button";
+    copyBtn.textContent = "Copy result";
+    copyBtn.addEventListener("click", () => void copyText(asText(type, recs)));
+    const printBtn = mk("button", "btn btn-ghost btn-sm") as HTMLButtonElement;
+    printBtn.type = "button";
+    printBtn.textContent = "Print";
+    printBtn.addEventListener("click", () => window.print());
+    exportRow.append(copyBtn, printBtn, exportBtn, clearBtn);
     body.append(exportRow);
 
     function renderTotals(): void {
@@ -259,10 +277,8 @@ export function initRecords(): void {
         del.type = "button";
         del.textContent = "Delete";
         del.addEventListener("click", () => {
-          recs = recs.filter((x) => x._id !== r._id);
-          save(type.id, recs);
           if (editingId === r._id) clearForm();
-          renderList();
+          remove((x) => x._id === r._id, "Record deleted.");
         });
         act.append(ed, del);
         card.append(act);
@@ -270,7 +286,28 @@ export function initRecords(): void {
       }
     }
 
+    function remove(gone: (r: Rec) => boolean, message: string): void {
+      const taken = takeOut(recs, gone);
+      recs = taken.kept;
+      save(type.id, recs);
+      renderList();
+      showUndo(message, () => {
+        save(type.id, taken.restore(records(type.id)));
+        refresh();
+      });
+    }
+
     renderList();
+    refresh = () => {
+      if (TYPES[activeIdx] !== type) return;
+      recs = records(type.id);
+      renderList();
+    };
+  }
+
+  function asText(type: RecType, recs: Rec[]): string {
+    const entries = recs.map((r) => type.fields.filter((f) => r[f.key]).map((f) => `${f.label}: ${r[f.key]}`).join("\n"));
+    return [type.title, ...entries].join("\n\n");
   }
 
   function exportCsv(type: RecType, recs: Rec[]): void {

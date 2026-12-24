@@ -1,13 +1,15 @@
 import { auFmt } from "./calc";
 import { tickText } from "./tick";
 import { marginFromMarkup } from "./markup";
+import { writeKey } from "./store";
+import { autosave, copyText, removeRow, showUndo, takeOut, tieRows, watchFields } from "./ux";
 
 // Line-item rate build-up. Add as many lines as you like; pick each line's type
 // from a dropdown. No proprietary rates ship here; saved rates live only in
 // THIS browser (localStorage).
 const KEY = "vv_rates";
 const TYPES = ["Material", "Labour", "Plant", "Subcontract", "Other"];
-interface Saved { d: string; rate: number }
+interface Saved { d: string; rate: number; name?: string; margin?: number; lines?: ShareLine[] }
 interface ShareLine { type: string; desc: string; qty: number; cost: number }
 interface ShareState { v: 1; name: string; margin: number; lines: ShareLine[] }
 
@@ -32,7 +34,8 @@ export function initRate() {
   if (!linesEl || !out || !savedEl || !marginEl) return;
 
   const copyLinkBtn = document.getElementById("r-copy-link");
-  const copiedEl = document.getElementById("r-copied");
+  const tool = linesEl.closest<HTMLElement>(".tool");
+  watchFields();
   const confirmBar = document.getElementById("r-confirm");
   const confirmText = document.getElementById("r-confirm-text");
   const confirmYes = document.getElementById("r-confirm-yes");
@@ -92,15 +95,16 @@ export function initRate() {
     sel.value = type;
 
     const d = mkInput("text", "r-d", "Detail"); d.value = desc;
+    d.dataset.name = "description";
     const q = mkInput("number", "r-qty", "", { min: "0", step: "0.25" }); q.value = qty;
     const c = mkInput("number", "r-cost", "", { min: "0", step: "0.01" }); c.value = cost;
+    sel.dataset.name = "type"; q.dataset.name = "quantity"; c.dataset.name = "unit cost";
 
     const del = document.createElement("button");
     del.type = "button";
-    del.className = "btn btn-ghost btn-sm no-print";
+    del.className = "btn btn-ghost btn-sm no-print r-del";
     del.textContent = "✕";
-    del.setAttribute("aria-label", "Remove line");
-    del.addEventListener("click", () => { row.remove(); render(); });
+    del.addEventListener("click", () => removeRow(row, "Line removed.", () => { render(); auto.saveNow(); }, tool));
 
     row.append(field("Type", sel), field("Description", d), field("Qty / hrs", q), field("Unit $", c), del);
     row.addEventListener("input", render);
@@ -135,13 +139,13 @@ export function initRate() {
       : [];
     return { v: 1, name: String(raw?.name ?? "").slice(0, 60), margin: toNum(raw?.margin ?? 15), lines };
   }
-  function applyShared(state: ShareState): void {
+  function applyShared(state: ShareState, fillEmpty = true): void {
     if (descEl) descEl.value = state.name;
     marginEl!.value = String(state.margin);
     linesEl!.textContent = "";
     if (state.lines.length) {
       state.lines.forEach((l) => addLine(l.type, l.desc, String(l.qty), String(l.cost)));
-    } else {
+    } else if (fillEmpty) {
       addLine("Material", "", "1", "40");
       addLine("Labour", "", "1.5", "65");
     }
@@ -156,7 +160,7 @@ export function initRate() {
     const incoming = normalizeShared(raw);
     const current = JSON.stringify(buildState());
     if (current !== JSON.stringify(incoming)) {
-      askConfirm("Replace the current build-up with the one from this link?", () => applyShared(incoming));
+      askConfirm("Replace the current build-up with the one from this link?", () => { applyShared(incoming); auto.saveNow(); });
     } else {
       applyShared(incoming);
     }
@@ -178,6 +182,7 @@ export function initRate() {
   // in place instead of the whole grid being torn down and rebuilt.
   let tiles: { sub: HTMLDivElement; margin: HTMLDivElement; rate: HTMLDivElement } | null = null;
   function render() {
+    tieRows(linesEl!, "Line");
     const { sub, m, rate } = calc();
     if (!tiles) {
       out!.textContent = "";
@@ -195,8 +200,18 @@ export function initRate() {
     tickText(tiles.rate, "$" + auFmt(rate));
   }
 
-  const load = (): Saved[] => { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; } };
-  const save = (l: Saved[]) => localStorage.setItem(KEY, JSON.stringify(l.slice(0, 300)));
+  const read = (): Saved[] => { try { const list = JSON.parse(localStorage.getItem(KEY) || "[]"); return Array.isArray(list) ? list : []; } catch { return []; } };
+  // Held in memory so a rate is still on screen when storage refuses the write.
+  let rates = read();
+  const load = (): Saved[] => [...rates];
+  const save = (l: Saved[]) => { rates = l.slice(0, 300); writeKey(KEY, JSON.stringify(rates)); };
+  window.addEventListener("storage", (e) => { if (e.key === KEY) { rates = read(); renderSaved(); } });
+  const open = (s: Saved) => {
+    const before = buildState();
+    applyShared(normalizeShared({ name: s.name ?? s.d, margin: s.margin, lines: s.lines }), false);
+    auto.saveNow();
+    showUndo(`Opened ${s.d}.`, () => { applyShared(before, false); auto.saveNow(); }, { watch: tool });
+  };
   function renderSaved() {
     const list = load();
     savedEl!.textContent = "";
@@ -207,19 +222,36 @@ export function initRate() {
       row.className = "saved-row";
       const t = document.createElement("span"); t.textContent = `${s.d} — $${auFmt(s.rate)}`;
       const del = document.createElement("button");
-      del.className = "btn btn-ghost btn-sm no-print"; del.textContent = "✕"; del.setAttribute("aria-label", "Delete");
-      del.addEventListener("click", () => { const l = load(); l.splice(i, 1); save(l); renderSaved(); });
-      row.append(t, del);
+      del.type = "button";
+      del.className = "btn btn-ghost btn-sm no-print"; del.textContent = "✕"; del.setAttribute("aria-label", `Delete saved rate ${s.d}`);
+      del.addEventListener("click", () => {
+        const taken = takeOut(load(), (_, at) => at === i);
+        save(taken.kept);
+        renderSaved();
+        showUndo(`Deleted ${s.d}.`, () => { save(taken.restore(load())); renderSaved(); });
+      });
+      row.append(t);
+      if (Array.isArray(s.lines)) {
+        const openBtn = document.createElement("button");
+        openBtn.type = "button";
+        openBtn.className = "btn btn-ghost btn-sm no-print saved-open";
+        openBtn.textContent = "Open";
+        openBtn.setAttribute("aria-label", `Open saved rate ${s.d}`);
+        openBtn.addEventListener("click", () => open(s));
+        row.append(openBtn);
+      }
+      row.append(del);
       savedEl!.append(row);
     });
   }
 
-  document.getElementById("r-addline")?.addEventListener("click", () => { addLine(); render(); });
+  document.getElementById("r-addline")?.addEventListener("click", () => { addLine(); render(); auto.saveNow(); });
   document.getElementById("r-save")?.addEventListener("click", () => {
     const { rate } = calc();
     if (rate <= 0) return;
     const d = (descEl?.value || "Rate").trim().slice(0, 60);
-    const l = load(); l.unshift({ d, rate }); save(l); renderSaved();
+    const { name, margin, lines } = buildState();
+    const l = load(); l.unshift({ d, rate, name, margin, lines }); save(l); renderSaved();
   });
   const exportBtn = document.getElementById("r-export");
   exportBtn?.addEventListener("click", () => {
@@ -227,21 +259,45 @@ export function initRate() {
     location.href = `mailto:?subject=${encodeURIComponent("My rates")}&body=${encodeURIComponent(body)}`;
   });
   document.getElementById("r-clear")?.addEventListener("click", () => {
-    if (confirm("Delete all saved rates from this device?")) { save([]); renderSaved(); }
+    const before = load();
+    if (!before.length) return;
+    save([]);
+    renderSaved();
+    showUndo("Saved rates cleared.", () => { save([...before, ...load()]); renderSaved(); });
   });
-  copyLinkBtn?.addEventListener("click", async () => {
-    const url = `${location.origin}${location.pathname}#${toBase64Url(JSON.stringify(buildState()))}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      if (copiedEl) { copiedEl.hidden = false; setTimeout(() => { copiedEl.hidden = true; }, 1800); }
-    } catch { /* clipboard is optional */ }
+  copyLinkBtn?.addEventListener("click", () =>
+    void copyText(`${location.origin}${location.pathname}#${toBase64Url(JSON.stringify(buildState()))}`, "Link copied."));
+  document.getElementById("r-copy")?.addEventListener("click", () => {
+    const state = buildState();
+    const { sub, m, rate } = calc();
+    void copyText([
+      `Rate: ${state.name || "Unit rate"}`,
+      "",
+      ...state.lines.map((l, i) => `Line ${i + 1} (${l.type})${l.desc ? ` ${l.desc}` : ""}: ${auFmt(l.qty)} × $${auFmt(l.cost)} = $${auFmt(l.qty * l.cost)}`),
+      "",
+      `Subtotal: $${auFmt(sub)}`,
+      `Markup (%): ${auFmt(m)}`,
+      `Equivalent margin (on price): ${marginFromMarkup(m).toFixed(1)}%`,
+      `Unit rate: $${auFmt(rate)}`,
+    ].join("\n"));
+  });
+  document.getElementById("r-print")?.addEventListener("click", () => window.print());
+  const defaults: ShareState = { v: 1, name: "", margin: 15, lines: [] };
+  document.getElementById("r-reset")?.addEventListener("click", () => {
+    const before = buildState();
+    applyShared(defaults);
+    auto.saveNow();
+    showUndo("Build-up reset.", () => { applyShared(before, false); auto.saveNow(); }, { watch: tool });
   });
   marginEl.addEventListener("input", render);
 
-  // sensible starting lines
-  addLine("Material", "", "1", "40");
-  addLine("Labour", "", "1.5", "65");
-  render();
+  const auto = autosave<ShareState>("rate_build", buildState);
+  if (auto.saved && Array.isArray(auto.saved.lines)) applyShared(normalizeShared(auto.saved), false);
+  else applyShared(defaults);
+  auto.baseline();
+  for (const type of ["input", "change"]) tool?.addEventListener(type, (e) => {
+    if (e.isTrusted && (e.target as HTMLElement).closest("#r-lines, #r-desc, #r-margin")) auto.schedule();
+  });
   renderSaved();
   applyHash();
 }

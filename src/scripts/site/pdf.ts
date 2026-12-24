@@ -1,6 +1,7 @@
 import pdfWorker from 'pdfjs-dist/build/pdf.worker.mjs?url'
 import { download } from './calc'
 import { brandedExport, stampCanvas, stampPdf } from './export-brand'
+import { showUndo, takeOut, watchFields } from './ux'
 
 interface Src { name: string; bytes: Uint8Array; pdf: any; render?: any }
 interface PageRef { id: string; src: number; page: number; rot: number; selected: boolean }
@@ -14,6 +15,7 @@ export function initPdf() {
   const exportBtn = byId<HTMLButtonElement>('pdf-export')
   const statusEl = byId<HTMLElement>('pdf-status')
   if (!fileIn || !listEl || !exportBtn) return
+  watchFields()
 
   const srcs: Src[] = []
   let pages: PageRef[] = []
@@ -104,6 +106,14 @@ export function initPdf() {
     } catch { target.setAttribute('aria-label', 'Preview unavailable') }
   }
 
+  function deletePages(ids: Set<string>) {
+    const taken = takeOut(pages, (page) => ids.has(page.id))
+    if (!taken.removed) return
+    pages = taken.kept
+    render()
+    showUndo(taken.removed === 1 ? 'Page deleted.' : `${taken.removed} pages deleted.`, () => { pages = taken.restore(pages); render() })
+  }
+
   function render() {
     listEl!.textContent = ''
     pages.forEach((ref, index) => {
@@ -132,7 +142,7 @@ export function initPdf() {
         button('↑', 'Move page up', () => { if (index > 0) { [pages[index - 1], pages[index]] = [pages[index], pages[index - 1]]; render() } }),
         button('↓', 'Move page down', () => { if (index < pages.length - 1) { [pages[index + 1], pages[index]] = [pages[index], pages[index + 1]]; render() } }),
         button('↷', 'Rotate page right', () => { ref.rot = (ref.rot + 90) % 360; render() }),
-        button('×', 'Delete page', () => { pages.splice(index, 1); render() }),
+        button('×', 'Delete page', () => deletePages(new Set([ref.id]))),
       )
       card.append(check, canvas, label, controls); listEl!.append(card)
     })
@@ -239,7 +249,7 @@ export function initPdf() {
   const mutateSelected = (action: (page: PageRef) => void) => { operative().forEach(action); render() }
   byId<HTMLButtonElement>('pdf-rot-left')?.addEventListener('click', () => mutateSelected((page) => { page.rot = (page.rot + 270) % 360 }))
   byId<HTMLButtonElement>('pdf-rot-right')?.addEventListener('click', () => mutateSelected((page) => { page.rot = (page.rot + 90) % 360 }))
-  byId<HTMLButtonElement>('pdf-delete')?.addEventListener('click', () => { const ids = new Set(operative().map((page) => page.id)); pages = pages.filter((page) => !ids.has(page.id)); render() })
+  byId<HTMLButtonElement>('pdf-delete')?.addEventListener('click', () => { deletePages(new Set(operative().map((page) => page.id))) })
   byId<HTMLButtonElement>('pdf-duplicate')?.addEventListener('click', () => { const ids = new Set(operative().map((page) => page.id)); pages = pages.flatMap((page) => ids.has(page.id) ? [page, { ...page, id: uid(), selected: false }] : [page]); render() })
   byId<HTMLButtonElement>('pdf-reverse')?.addEventListener('click', () => { pages.reverse(); render() })
   byId<HTMLButtonElement>('pdf-blank')?.addEventListener('click', async () => { const L = await lib(); const pdf = await L.PDFDocument.create(); pdf.addPage([595.28, 841.89]); await addPdf('Blank A4', await pdf.save()); render() })

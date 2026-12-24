@@ -217,8 +217,7 @@
 .stat { border: 1px solid var(--site-line); border-radius: var(--radius-sm); padding: 0.6rem 0.75rem; }
 .stat .n { font-family: var(--font-mono); font-size: 1.3rem; font-weight: 600; }
 .stat .l { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
-.warn { color: #b4540a; font-size: 0.9rem; }
-:root[data-theme="dark"] .warn, :root:not([data-theme="light"]) .warn { color: #f0a868; }
+.warn { color: color-mix(in srgb, var(--accent) 75%, var(--fg)); font-size: 0.9rem; }
 
 /* cut diagram bars */
 .bars { display: flex; flex-direction: column; gap: 0.55rem; margin: 1rem 0; }
@@ -376,7 +375,7 @@
 /* voice notes */
 #transcript { width: 100%; min-height: 220px; font-family: var(--font-mono); font-size: 0.95rem; padding: 0.6rem; border: 1px solid var(--site-line-strong); border-radius: 6px; background: var(--bg); color: var(--fg); resize: vertical; }
 .interim { color: var(--muted); font-style: italic; min-height: 1.2em; }
-.rec-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #d33; margin-right: 0.4rem; animation: pulse 1s infinite; }
+.rec-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); margin-right: 0.4rem; animation: pulse 1s infinite; }
 @keyframes pulse { 50% { opacity: 0.3; } }
 
 /* 2D sheet nesting */
@@ -618,4 +617,30 @@
 
 @media (prefers-reduced-motion: reduce) {
   .blueprint::after { display: none; }
+}
+
+/* Shared tool feedback: undo offer, toast, save failure, field errors */
+.vv-undochip, .vv-toast, .vv-save-failed {
+  position: fixed; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 2rem);
+  box-sizing: border-box; display: flex; align-items: center; gap: var(--gap-2);
+  padding: 0.5rem 0.6rem 0.5rem 1rem; border-radius: var(--radius);
+  background: var(--fg); color: var(--bg); font: 0.85rem var(--font-sans);
+}
+.vv-undochip { bottom: 1.2rem; z-index: 205; }
+.vv-toast { bottom: 5rem; z-index: 206; }
+.vv-toast[hidden] { display: none; }
+.vv-save-failed { top: 0.75rem; z-index: 207; border: 2px solid var(--accent); }
+.vv-undochip button, .vv-save-failed button {
+  min-height: 40px; min-width: 40px; padding: 0.25rem 0.75rem; cursor: pointer; font: inherit; color: inherit;
+  background: color-mix(in srgb, var(--bg) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bg) 40%, transparent); border-radius: var(--radius-sm);
+}
+.field-error { display: block; color: color-mix(in srgb, var(--accent) 75%, var(--fg)); font-size: 0.8rem; }
+.tool [aria-invalid="true"] { border-color: var(--accent); }
+.saved-row span { flex: 1; min-width: 0; }
+@media (max-width: 760px) {
+  .tool button:not(.swatch), .tool .btn, .tool select,
+  .tool input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]) { min-height: 40px; }
+  .tool button:not(.swatch) { min-width: 40px; }
+  .tool .seg-toggle a { min-height: 40px; display: inline-flex; align-items: center; }
 }

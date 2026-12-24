@@ -12,6 +12,7 @@ import {
 import { createProgrammeTutorial } from './programme-tutorial'
 import { brandedExport, stampCanvas } from './export-brand'
 import { tickText } from './tick'
+import { showUndo } from './ux'
 
 const ZOOMS = [10, 20, 34]              // month / week / day feel
 const ROW_H = 30
@@ -157,8 +158,17 @@ export function initProgramme(el: HTMLElement): void {
     if (!prog || demoMode) return
     prog.updated = Date.now()
     clearTimeout(saveTimer)
-    saveTimer = window.setTimeout(() => { if (prog) persistProgramme(prog) }, 400)
+    saveTimer = window.setTimeout(flushSave, 400)
   }
+
+  function flushSave() {
+    if (saveTimer === undefined) return
+    clearTimeout(saveTimer)
+    saveTimer = undefined
+    if (prog) persistProgramme(prog)
+  }
+  window.addEventListener('pagehide', flushSave)
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave() })
 
   // ---- undo/redo: bounded in-memory history of task-list snapshots --------------
 
@@ -193,20 +203,6 @@ export function initProgramme(el: HTMLElement): void {
     drawEditor()
   }
 
-  function showUndoChip(message: string): void {
-    document.querySelector('.prog-undochip')?.remove()
-    const chip = document.createElement('div')
-    chip.className = 'prog-undochip'
-    const span = document.createElement('span')
-    span.textContent = message
-    const btn = document.createElement('button')
-    btn.textContent = 'Undo'
-    btn.addEventListener('click', () => { chip.remove(); performUndo() })
-    chip.append(span, btn)
-    document.body.appendChild(chip)
-    setTimeout(() => chip.remove(), 5000)
-  }
-
   function deleteTaskWithUndo(task: Task): void {
     if (!prog) return
     pushHistory()
@@ -214,7 +210,7 @@ export function initProgramme(el: HTMLElement): void {
     for (const other of prog.tasks) other.deps = other.deps.filter(d => d.id !== task.id)
     scheduleSave()
     drawEditor()
-    showUndoChip(`Deleted "${task.name}"`)
+    showUndo(`Deleted "${task.name}"`, performUndo, { timeout: 5000 })
   }
 
   // ---- list + generator screen ------------------------------------------------

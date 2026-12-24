@@ -6,6 +6,8 @@
 // never innerHTML — since line text is user input.
 import { evaluatePad, type PadLine } from "./calc-engine";
 import { brandedExport } from "./export-brand";
+import { writeKey } from "./store";
+import { copyText, showUndo, takeOut } from "./ux";
 
 const STORE_KEY = "site-calc-notepad";
 const SAVED_KEY = "site-calc-notepad-saved";
@@ -97,7 +99,7 @@ function loadSaved(): SavedPad[] {
   try { return JSON.parse(localStorage.getItem(SAVED_KEY) || "[]"); } catch { return []; }
 }
 function writeSaved(list: SavedPad[]): void {
-  try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); } catch { /* storage is optional */ }
+  writeKey(SAVED_KEY, JSON.stringify(list));
 }
 
 export function initNotepad(): void {
@@ -225,7 +227,7 @@ export function initNotepad(): void {
     const text = input.value;
     const lines = evaluatePad(text);
     renderOverlay(text, lines);
-    try { localStorage.setItem(STORE_KEY, text); } catch { /* storage is optional */ }
+    writeKey(STORE_KEY, text);
   };
 
   input.addEventListener("input", evaluate);
@@ -341,14 +343,13 @@ export function initNotepad(): void {
     const list = loadSaved();
     const idx = savedSelect?.value ? parseInt(savedSelect.value, 10) : -1;
     if (idx < 0 || !list[idx]) return;
-    askConfirm(`Delete the saved pad "${list[idx].name}"?`, () => {
-      list.splice(idx, 1);
-      writeSaved(list);
-      refreshSavedSelect();
-    });
+    const taken = takeOut(list, (_, at) => at === idx);
+    writeSaved(taken.kept);
+    refreshSavedSelect();
+    showUndo(`Deleted "${list[idx].name}".`, () => { writeSaved(taken.restore(loadSaved())); refreshSavedSelect(); });
   });
 
-  copyResultsBtn?.addEventListener("click", async () => {
+  copyResultsBtn?.addEventListener("click", () => {
     const lines = evaluatePad(input.value);
     const rawLines = input.value.split(/\r?\n/);
     const text = rawLines
@@ -357,28 +358,28 @@ export function initNotepad(): void {
         return pl && pl.display ? `${raw} = ${pl.display}` : raw;
       })
       .join("\n");
-    try { await navigator.clipboard.writeText(text); } catch { /* clipboard is optional */ }
+    void copyText(text);
   });
 
-  copyTableBtn?.addEventListener("click", async () => {
+  copyTableBtn?.addEventListener("click", () => {
     const lines = evaluatePad(input.value);
     const rawLines = input.value.split(/\r?\n/);
     const tsv = rawLines.map((raw, i) => `${raw}\t${lines[i]?.display ?? ""}`).join("\n");
-    try { await navigator.clipboard.writeText(tsv); } catch { /* clipboard is optional */ }
+    void copyText(tsv);
   });
 
-  copyLinkBtn?.addEventListener("click", async () => {
+  copyLinkBtn?.addEventListener("click", () => {
     const url = `${location.origin}${location.pathname}#${toBase64Url(input.value)}`;
-    try { await navigator.clipboard.writeText(url); } catch { /* clipboard is optional */ }
+    void copyText(url, "Link copied.");
   });
 
   clearBtn?.addEventListener("click", () => {
     if (!input.value.trim()) return;
-    askConfirm("Clear the notepad?", () => {
-      input.value = "";
-      evaluate();
-      input.focus();
-    });
+    const before = input.value;
+    input.value = "";
+    evaluate();
+    input.focus();
+    showUndo("Notepad cleared.", () => { input.value = before; evaluate(); }, { watch: input });
   });
 
   const tallBtn = g<HTMLButtonElement>("pad-tall");

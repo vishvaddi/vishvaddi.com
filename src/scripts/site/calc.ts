@@ -2,6 +2,7 @@
 // Each calc is a spec; we render a form + live result. All output is set via
 // textContent (no innerHTML of computed/user data) — XSS-safe by construction.
 import { tickText } from "./tick";
+import { announce, askReplace, copyText, persistFields, resultText, showUndo, visibleScope, watchFields, type Values } from "./ux";
 
 export interface Field {
   id: string;
@@ -28,6 +29,7 @@ function num(v: string): number {
 }
 
 export function mountCalcs(root: HTMLElement, specs: CalcSpec[]) {
+  watchFields();
   for (const spec of specs) {
     const sec = document.createElement("section");
     sec.className = "calc";
@@ -60,7 +62,7 @@ export function mountCalcs(root: HTMLElement, specs: CalcSpec[]) {
       input.id = id;
       if (f.step) input.step = f.step;
       if (f.min !== undefined) input.min = f.min;
-      if (f.def !== undefined) input.value = f.def;
+      if (f.def !== undefined) input.defaultValue = f.def;
       inputs[f.id] = input;
       wrap.append(label, input);
       fields.append(wrap);
@@ -223,6 +225,7 @@ export function initConverter() {
       .catch(() => { if (catEl.value === "Currency" && !fxLoaded) outEl.textContent = "Exchange rates unavailable — try again later."; });
   };
 
+  watchFields();
   const convert = () => {
     const cat = catEl.value;
     const v = parseFloat(valEl.value);
@@ -246,7 +249,8 @@ export function initConverter() {
     o.textContent = c;
     catEl.append(o);
   }
-  const requested = new URLSearchParams(location.search).get("type");
+  const query = new URLSearchParams(location.search);
+  const requested = query.get("type");
   if (requested && requested in UNITS) catEl.value = requested;
   catEl.addEventListener("change", () => { fill(); convert(); });
   [valEl, fromEl, toEl].forEach((el) => el.addEventListener("input", convert));
@@ -257,7 +261,36 @@ export function initConverter() {
     convert();
   });
 
+  const state = () => ({ type: catEl.value, value: valEl.value, from: fromEl.value, to: toEl.value });
+  const restore = (s: ReturnType<typeof state>) => {
+    catEl.value = s.type;
+    fill();
+    valEl.value = s.value;
+    fromEl.value = s.from;
+    toEl.value = s.to;
+    convert();
+  };
+  document.getElementById("copy-result")?.addEventListener("click", () => {
+    if (!outEl.textContent?.includes("=")) { announce("There is no result to copy yet."); return; }
+    void copyText(`${catEl.value}: ${outEl.textContent}`);
+  });
+  document.getElementById("copy-link")?.addEventListener("click", () =>
+    void copyText(`${location.origin}${location.pathname}?${new URLSearchParams(state())}`, "Link copied."));
+  document.getElementById("reset")?.addEventListener("click", () => {
+    const before = state();
+    catEl.selectedIndex = 0;
+    fill();
+    valEl.value = "1";
+    convert();
+    showUndo("Converter reset.", () => restore(before), { watch: catEl.closest(".tool") });
+  });
+
   fill();
+  if (query.has("value")) valEl.value = query.get("value") ?? "1";
+  for (const [el, name] of [[fromEl, "from"], [toEl, "to"]] as const) {
+    const unit = query.get(name);
+    if (unit && unit in UNITS[catEl.value]) el.value = unit;
+  }
   convert();
   loadFx(); // warm the cached rates so Currency is ready when selected
 }
@@ -279,16 +312,55 @@ export function summarize(root: HTMLElement, title: string): string {
   return lines.join("\n");
 }
 
-// Wire a "Save as PDF" + "Email to myself" button pair for a calc page.
+// Wire the action row for a calc page.
 // `gatePrint` is opt-in per page (only charge-rate brands its print per the Pro
 // contract — geometry/materials/fitness print plain) so the shared helper
 // stays unbranded by default for every other caller.
-export function wireActions(root: HTMLElement, title: string, gatePrint?: (run: () => void, anchor: HTMLElement) => void) {
+export function wireActions(
+  root: HTMLElement,
+  title: string,
+  gatePrint?: (run: () => void, anchor: HTMLElement) => void,
+  options: { persist?: string; onReset?: () => void } = {},
+) {
+  watchFields();
+  const persisted = options.persist ? persistFields(root, options.persist) : null;
+  let edited: HTMLElement | null = null;
+  root.addEventListener("input", (event) => { edited = (event.target as HTMLElement).closest<HTMLElement>(".calc"); });
+  document.getElementById("copy-result")?.addEventListener("click", () => void copyText(resultText(root, title)));
+  document.getElementById("copy-link")?.addEventListener("click", () => void copyText(calcLink(root, edited), "Link copied."));
+  document.getElementById("reset")?.addEventListener("click", () => persisted?.reset(undefined, options.onReset));
   const print = document.getElementById("print");
   const email = document.getElementById("email");
   if (print) print.addEventListener("click", () => (gatePrint ? gatePrint(() => window.print(), print) : window.print()));
   email?.addEventListener("click", () => {
     location.href = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(summarize(root, title))}`;
+  });
+  return persisted;
+}
+
+// Links use the ?calc=<prefix>&<field>=<value> format the materials answer pages already send.
+export function calcLink(root: HTMLElement, edited: HTMLElement | null): string {
+  const scope = visibleScope(root);
+  const block = edited && scope.contains(edited) ? edited
+    : scope.querySelector<HTMLElement>(".calc[data-touched]") ?? scope.querySelector<HTMLElement>(".calc") ?? scope;
+  const controls = [...block.querySelectorAll<HTMLInputElement>("input[id], select[id]")];
+  const prefix = block.classList.contains("calc") ? block.id : controls[0]?.id.split("-")[0] ?? "";
+  const params = new URLSearchParams({ calc: prefix });
+  for (const el of controls) if (el.id.startsWith(prefix + "-") && el.value !== "") params.set(el.id.slice(prefix.length + 1), el.value);
+  return `${location.origin}${location.pathname}?${params}${location.hash}`;
+}
+
+export function applyCalcLink(root: HTMLElement, persisted: ReturnType<typeof persistFields> | null): void {
+  const params = new URLSearchParams(location.search);
+  const calc = params.get("calc");
+  if (!calc || !persisted) return;
+  const incoming: Values = {};
+  for (const [key, value] of params) if (key !== "calc") incoming[`${calc}-${key}`] = value;
+  const clash = Object.entries(incoming).some(([id, value]) => id in persisted.saved && persisted.saved[id] !== value);
+  if (!clash) { persisted.merge(incoming); return; }
+  askReplace(root, "Replace your saved values with the ones from this link?", () => {
+    persisted.merge(incoming);
+    persisted.keep();
   });
 }
 

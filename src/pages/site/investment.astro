@@ -11,14 +11,14 @@ import '../../styles/musical.css';
     <p>Compare buying each payday with saving for a larger parcel. All amounts are AUD; calculations stay in this browser.</p>
     <form id="investment" class="musical">
       <div class="musical-controls">
-        <label>Savings per payday ($)<input name="contribution" type="number" value="200" min="0.01" max="1000000" step="any" required /></label>
+        <label>Savings per payday ($)<input name="contribution" type="number" inputmode="decimal" value="200" min="0.01" max="1000000" step="any" required /></label>
         <label>Payday frequency<select name="periods"><option value="52">Weekly</option><option value="26" selected>Fortnightly</option><option value="12">Monthly</option></select></label>
-        <label>Savings interest (% p.a.)<input name="savingsRate" type="number" value="4" min="-99.99" max="100" step="any" required /></label>
-        <label>Assumed investment return (% p.a.)<input name="returnRate" type="number" value="7" min="-99.99" max="100" step="any" required /></label>
-        <label>Brokerage per purchase ($)<input name="brokerage" type="number" value="5" min="0" max="100000" step="any" required /></label>
-        <label>Compare over (years)<input name="years" type="number" value="10" min="1" max="50" step="1" required /></label>
+        <label>Savings interest (% p.a.)<input name="savingsRate" type="number" inputmode="decimal" value="4" min="-99.99" max="100" step="any" required /></label>
+        <label>Assumed investment return (% p.a.)<input name="returnRate" type="number" inputmode="decimal" value="7" min="-99.99" max="100" step="any" required /></label>
+        <label>Brokerage per purchase ($)<input name="brokerage" type="number" inputmode="decimal" value="5" min="0" max="100000" step="any" required /></label>
+        <label>Compare over (years)<input name="years" type="number" inputmode="numeric" value="10" min="1" max="50" step="1" required /></label>
       </div>
-      <div class="musical-actions"><button type="submit">Compare schedules</button><button type="reset">Reset example</button><button type="button" id="investment-share">Copy scenario link</button></div>
+      <div class="musical-actions"><button type="submit">Compare schedules</button><button type="button" id="investment-copy">Copy result</button><button type="button" id="investment-share">Copy link</button><button type="reset">Reset</button></div>
       <p id="investment-status" role="status"></p>
     </form>
     <h2 id="investment-summary">Comparison</h2>
@@ -33,6 +33,8 @@ import '../../styles/musical.css';
   <script>
     import { investmentSchedules } from '../../scripts/site/investment-model';
     import type { InvestmentInput } from '../../scripts/site/investment-model';
+    import { announce, copyText, showUndo, watchFields } from '../../scripts/site/ux';
+    watchFields();
     const form = document.querySelector<HTMLFormElement>('#investment')!;
     const status = document.querySelector<HTMLElement>('#investment-status')!;
     const keys = ['contribution', 'periods', 'savingsRate', 'returnRate', 'brokerage', 'years'] as const;
@@ -60,12 +62,25 @@ import '../../styles/musical.css';
       document.querySelector('#investment-summary')!.textContent = 'Inputs changed — compare schedules again';
       document.querySelector('#investment-detail')!.textContent = '';
     });
-    form.addEventListener('reset', () => { history.replaceState(null, '', location.pathname); setTimeout(render, 0); });
+    form.addEventListener('reset', () => {
+      const before = input();
+      history.replaceState(null, '', location.pathname);
+      setTimeout(() => {
+        render();
+        showUndo('Inputs reset.', () => { keys.forEach(k => { (form.elements.namedItem(k) as HTMLInputElement).value = String(before[k]); }); render(); }, { watch: form });
+      }, 0);
+    });
+    document.querySelector('#investment-copy')!.addEventListener('click', () => {
+      const summary = document.querySelector('#investment-summary')!.textContent!;
+      const detail = document.querySelector('#investment-detail')!.textContent;
+      if (!detail) { announce('Compare schedules first, then copy.'); return; }
+      const inputs = keys.map(key => { const el = form.elements.namedItem(key) as HTMLInputElement; const shown = el instanceof HTMLInputElement ? el.value : (el as unknown as HTMLSelectElement).selectedOptions[0].textContent; return `${el.closest('label')!.firstChild!.textContent}: ${shown}`; });
+      void copyText(['Investment frequency', ...inputs, '', summary, detail].join('\n'));
+    });
     document.querySelector('#investment-share')!.addEventListener('click', async () => {
       if (!form.reportValidity()) return;
       const url = new URL(location.href); url.hash = new URLSearchParams(keys.map(key => [key, String(input()[key])])).toString();
-      try { await navigator.clipboard.writeText(url.href); status.textContent = 'Scenario copied. Anyone with this link can see these inputs.'; }
-      catch { status.textContent = 'Clipboard unavailable; no scenario was shared.'; }
+      await copyText(url.href, 'Link copied. Anyone with it can see these inputs.');
     });
     const params = new URLSearchParams(location.hash.slice(1));
     if (keys.some(k => params.has(k))) {

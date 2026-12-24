@@ -70,15 +70,18 @@ import "../../styles/site.css";
     </div>
 
     <div class="btn-row no-print">
-      <button type="button" class="btn" id="print">Save as PDF</button>
+      <button type="button" class="btn" id="copy-result">Copy result</button>
+      <button type="button" class="btn btn-ghost" id="copy-link">Copy link</button>
+      <button type="button" class="btn btn-ghost" id="print">Print</button>
       <button type="button" class="btn btn-ghost" id="email">Email to myself</button>
+      <button type="button" class="btn btn-ghost" id="reset">Reset</button>
     </div>
     <ToolIntro href="/site/geometry" />
     <p class="note-foot">Estimates only — verify against your spec and standards. <a href="/site">← all tools</a></p>
   </div>
 
   <script>
-    import { mountCalcs, wireActions, type CalcSpec } from "../../scripts/site/calc";
+    import { mountCalcs, wireActions, applyCalcLink, type CalcSpec } from "../../scripts/site/calc";
     import { initTriangle } from "../../scripts/site/triangle";
     import { initDims } from "../../scripts/site/dims";
     import {
@@ -739,9 +742,14 @@ import "../../styles/site.css";
     const idx = sections.findIndex((s) => s.panel === want);
     if (idx > 0) buttons[idx].click();
 
-    wireActions(document.querySelector(".geo-content")!, "Geometry & setout");
     initTriangle();
     initDims();
+    const geo = document.querySelector<HTMLElement>(".geo-content")!;
+    const persisted = wireActions(geo, "Geometry & setout", undefined, {
+      persist: "geometry",
+      onReset: () => { document.getElementById("tri-out")!.textContent = ""; },
+    });
+    applyCalcLink(geo, persisted);
   </script>
 
   <style>

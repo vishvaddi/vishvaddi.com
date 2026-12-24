@@ -30,10 +30,10 @@ import "../../styles/site.css";
       <div class="calc-fields">
         <div class="field">
           <label for="stocks">Stock lengths</label>
-          <input type="text" id="stocks" inputmode="decimal" placeholder="5400, 4800" />
+          <input type="text" id="stocks" data-list inputmode="decimal" placeholder="5400, 4800" />
         </div>
-        <div class="field"><label for="stock-qty">Available qty <small>(0 = unlimited)</small></label><input type="text" id="stock-qty" inputmode="numeric" placeholder="0, 0" /></div>
-        <div class="field"><label for="stock-cost">Cost each (AUD)</label><input type="text" id="stock-cost" inputmode="decimal" placeholder="45, 39" /></div>
+        <div class="field"><label for="stock-qty">Available qty <small>(0 = unlimited)</small></label><input type="text" id="stock-qty" data-list inputmode="decimal" placeholder="0, 0" /></div>
+        <div class="field"><label for="stock-cost">Cost each (AUD)</label><input type="text" id="stock-cost" data-list inputmode="decimal" placeholder="45, 39" /></div>
         <div class="field">
           <label for="kerf">Saw kerf</label>
           <input type="number" id="kerf" min="0" step="0.5" inputmode="decimal" />
@@ -60,17 +60,18 @@ import "../../styles/site.css";
       <button type="button" class="btn btn-ghost btn-sm" id="previous-discard">Discard previous lists</button>
     </p>
 
-    <div id="out" class="result" aria-live="polite"></div>
+    <div id="out" class="result" role="status"></div>
 
     <div id="actions" class="btn-row no-print" hidden>
-      <button type="button" class="btn" id="save-pdf">Save as PDF</button>
+      <button type="button" class="btn" id="copy-result">Copy result</button>
+      <button type="button" class="btn btn-ghost" id="copy">Copy link</button>
+      <button type="button" class="btn btn-ghost" id="save-pdf">Print</button>
       <button type="button" class="btn btn-ghost" id="export-project">Export project</button>
       <button type="button" class="btn btn-ghost" id="import-project">Import project</button>
       <button type="button" class="btn btn-ghost" id="export-csv">Export CSV</button>
       <button type="button" class="btn btn-ghost" id="email">Email to myself</button>
-      <button type="button" class="btn btn-ghost" id="copy">Copy share link</button>
-      <span id="copied" style="align-self:center;font-size:0.85rem;color:var(--muted)" hidden>Link copied ✓</span>
     </div>
+    <div class="btn-row no-print"><button type="button" class="btn btn-ghost" id="reset">Reset</button></div>
 
     <ToolIntro href="/site/cut-list" />
     <p class="note-foot">Estimates only — always verify on site. <a href="/site">← all tools</a></p>
@@ -80,6 +81,8 @@ import "../../styles/site.css";
     import { packAdvanced, convertLength, toCsv, keepPrevious, switchPrevious, type LengthUnit, type CutPiece, type AdvancedBin, type LinearStock } from "../../scripts/site/binpack";
     import { tickText } from "../../scripts/site/tick";
     import { brandedExport } from "../../scripts/site/export-brand";
+    import { writeKey } from "../../scripts/site/store";
+    import { copyText, dismissUndo, removeRow, showUndo, snapshotForm, tieRows, watchFields } from "../../scripts/site/ux";
 
     const q = <T extends Element>(s: string, r: ParentNode = document) =>
       r.querySelector(s) as T | null;
@@ -130,7 +133,7 @@ import "../../styles/site.css";
       q<HTMLInputElement>(".r-name", row)!.value = name;
       q<HTMLInputElement>(".r-len", row)!.value = length;
       q<HTMLInputElement>(".r-qty", row)!.value = qty;
-      q<HTMLButtonElement>(".r-del", row)!.addEventListener("click", () => { row.remove(); compute(); });
+      q<HTMLButtonElement>(".r-del", row)!.addEventListener("click", () => removeRow(row, "Piece removed.", compute, q("#form")));
       row.addEventListener("input", compute);
       rowsEl.appendChild(row);
     }
@@ -151,7 +154,7 @@ import "../../styles/site.css";
 
     const projectState = () => { const state = readState(); return { version: 2, name: projectEl.value.trim() || "Cut list", material: materialEl.value.trim(), unit: unitEl.value, minOffcut: num(minOffcutEl.value), ...state }; };
     function syncProject() {
-      try { localStorage.setItem(SAVE_KEY, JSON.stringify(projectState())); } catch { /* optional */ }
+      writeKey(SAVE_KEY, JSON.stringify(projectState()));
     }
     function shareURL(): string {
       const bytes = new TextEncoder().encode(JSON.stringify(projectState())); let binary = "";
@@ -213,6 +216,7 @@ import "../../styles/site.css";
     }
 
     function compute() {
+      tieRows(rowsEl, "Piece");
       const { stocks, kerf, trim, pieces } = readState();
       syncProject();
       out.textContent = "";
@@ -280,7 +284,7 @@ import "../../styles/site.css";
       actions.hidden = false;
     }
 
-    function summary(): string {
+    function summary(link = true): string {
       const { stocks, kerf, trim, pieces } = readState();
       const { bins, oversize, shortage } = packAdvanced(pieces, stocks, kerf, trim);
       const totalStock = bins.reduce((s, b) => s + b.stock.length, 0);
@@ -301,7 +305,7 @@ import "../../styles/site.css";
         lines.push("", "Won't fit: " + oversize.map((o) => `${o.name} ${fmt(o.length)}${u()}`).join(", "));
       if (shortage.length)
         lines.push("", "Not enough stock: " + shortage.map((o) => `${o.name} ${fmt(o.length)}${u()}`).join(", "));
-      lines.push("", "Reopen this list: " + shareURL());
+      if (link) lines.push("", "Reopen this list: " + shareURL());
       return lines.join("\n");
     }
 
@@ -319,13 +323,13 @@ import "../../styles/site.css";
     q<HTMLButtonElement>("#email")!.addEventListener("click", () => {
       location.href = `mailto:?subject=${encodeURIComponent("Cut list")}&body=${encodeURIComponent(summary())}`;
     });
-    q<HTMLButtonElement>("#copy")!.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(shareURL());
-        const c = q<HTMLElement>("#copied")!;
-        c.hidden = false;
-        setTimeout(() => (c.hidden = true), 1800);
-      } catch { /* the address bar already holds the share link */ }
+    q<HTMLButtonElement>("#copy")!.addEventListener("click", () => void copyText(shareURL(), "Link copied."));
+    q<HTMLButtonElement>("#copy-result")!.addEventListener("click", () => void copyText(summary(false)));
+    q<HTMLButtonElement>("#reset")!.addEventListener("click", () => {
+      const restore = snapshotForm(q<HTMLFormElement>("#form")!, [rowsEl]);
+      const unit = shownUnit;
+      applyState(DEFAULT_STATE);
+      showUndo("Cut list reset.", () => { restore(); shownUnit = unit; compute(); }, { watch: q("#form") });
     });
 
     let shownUnit: LengthUnit = "mm";
@@ -338,6 +342,7 @@ import "../../styles/site.css";
       compute();
     }
 
+    const DEFAULT_STATE = { name: "Linear cut list", material: "42 × 19 DAR pine", unit: "mm", stocks: [{ name: "5400 mm", length: 5400, qty: 0, cost: 0 }], kerf: 3, trim: 5, minOffcut: 300, pieces: [{ name: "Stile", length: 2400, qty: 4 }, { name: "Rail", length: 760, qty: 6 }] };
     const SAVE_KEY = "vv_cutlist_1d_v2";
     const PREVIOUS_KEY = SAVE_KEY + "_previous";
     const readPrevious = (): string[] => {
@@ -375,6 +380,7 @@ import "../../styles/site.css";
 
     function applyState(state: any) {
       if (!state || !Array.isArray(state.stocks) || !Array.isArray(state.pieces)) throw new Error("bad project");
+      dismissUndo();
       projectEl.value = String(state.name || "Linear cut list").slice(0, 80); materialEl.value = String(state.material || "").slice(0, 80);
       stocksEl.value = state.stocks.map((stock: LinearStock) => stock.length).join(", "); stockQtyEl.value = state.stocks.map((stock: LinearStock) => stock.qty ?? 0).join(", "); stockCostEl.value = state.stocks.map((stock: LinearStock) => stock.cost ?? 0).join(", ");
       kerfEl.value = String(num(state.kerf ?? "3")); trimEl.value = String(num(state.trim ?? "0")); minOffcutEl.value = String(num(state.minOffcut ?? "300"));
@@ -384,12 +390,13 @@ import "../../styles/site.css";
     }
 
     function init() {
+      watchFields();
       let state: any = null; const encoded = new URLSearchParams(location.search).get("d");
       if (encoded) try { const binary = atob(encoded.replace(/-/g, "+").replace(/_/g, "/")); state = JSON.parse(new TextDecoder().decode(Uint8Array.from(binary, (char) => char.charCodeAt(0)))); } catch { /* */ }
       if (!state || !openShared(state)) {
         state = null;
         try { state = JSON.parse(readSaved() || "null"); } catch { /* */ }
-        applyState(state ?? { name: "Linear cut list", material: "42 × 19 DAR pine", unit: "mm", stocks: [{ name: "5400 mm", length: 5400, qty: 0, cost: 0 }], kerf: 3, trim: 5, minOffcut: 300, pieces: [{ name: "Stile", length: 2400, qty: 4 }, { name: "Rail", length: 760, qty: 6 }] });
+        applyState(state ?? DEFAULT_STATE);
       }
       wirePrevious();
       [projectEl, materialEl, stocksEl, stockQtyEl, stockCostEl, kerfEl, trimEl, minOffcutEl].forEach((el) => el.addEventListener("input", compute));

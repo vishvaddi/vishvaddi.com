@@ -3,6 +3,7 @@
 // project phasing; terminology is AU fitout (programme, PC, possession).
 import type { Dep, Calendar } from './cpm'
 import { stateHolidays, isAuState } from './holidays.ts'
+import { writeKey } from './store.ts'
 
 export type ProcCategory = 'off-shelf' | 'standard' | 'custom' | 'long-lead'
 
@@ -138,11 +139,11 @@ export function loadProgrammes(): Programme[] {
 export function persistProgramme(p: Programme): void {
   const all = loadProgrammes().filter(x => x.id !== p.id)
   all.unshift(p)
-  localStorage.setItem(LS_KEY, JSON.stringify(all))
+  writeKey(LS_KEY, JSON.stringify(all))
 }
 
 export function removeProgramme(id: string): void {
-  localStorage.setItem(LS_KEY, JSON.stringify(loadProgrammes().filter(p => p.id !== id)))
+  writeKey(LS_KEY, JSON.stringify(loadProgrammes().filter(p => p.id !== id)))
 }
 
 // ---- templates ----------------------------------------------------------------

@@ -48,7 +48,7 @@ const refs = [
     </p>
 
     <div class="qr-controls">
-      <input type="search" id="qr-search" placeholder="Search (e.g. riser, fall, ceiling, balustrade)…" autocomplete="off" />
+      <input type="search" id="qr-search" aria-label="Search the reference" placeholder="Search (e.g. riser, fall, ceiling, balustrade)…" autocomplete="off" />
     </div>
     <div id="qr-list"></div>
     <p class="qr-empty" hidden>No matches — try another term.</p>
@@ -90,15 +90,15 @@ const refs = [
     .qr-group { margin: 1.5rem 0 0; }
     .qr-group h2 {
       font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase;
-      color: var(--site-accent, #2c63d6); margin: 0 0 0.5rem;
-      padding-bottom: 0.3rem; border-bottom: 2px solid var(--site-accent, #2c63d6);
+      color: var(--site-accent); margin: 0 0 0.5rem;
+      padding-bottom: 0.3rem; border-bottom: 2px solid var(--site-accent);
     }
     .qr-item {
       display: grid; grid-template-columns: 1fr auto; gap: 0.2rem 1rem;
       padding: 0.6rem 0; border-bottom: 1px solid var(--rule);
     }
     .qr-item .qr-name { font-weight: 600; }
-    .qr-item .qr-val { font-family: var(--font-mono); color: var(--site-accent, #2c63d6); white-space: nowrap; text-align: right; }
+    .qr-item .qr-val { font-family: var(--font-mono); color: var(--site-accent); white-space: nowrap; text-align: right; }
     .qr-item .qr-note { grid-column: 1 / -1; font-size: 0.85rem; color: var(--muted); }
     .qr-empty { color: var(--muted); margin-top: 1.5rem; }
     .qr-links { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--site-line-strong); }

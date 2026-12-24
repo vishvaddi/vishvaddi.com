@@ -40,6 +40,7 @@ export function tickText(el: HTMLElement, next: string, opts: TickOptions = {}):
     inFlight.delete(el);
   }
 
+  if (el.dataset) el.dataset.value = next;
   const prev = el.textContent ?? "";
   if (prev === next) return;
 

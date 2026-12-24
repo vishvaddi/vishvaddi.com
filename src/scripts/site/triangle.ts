@@ -1,6 +1,8 @@
 // Triangle solver + trig helper. Sides a,b,c are opposite angles A,B,C.
 // Angles are entered/returned in degrees. All output via textContent — XSS-safe.
 
+import { writeKey } from "./store.ts";
+
 const D2R = Math.PI / 180;
 const R2D = 180 / Math.PI;
 
@@ -155,7 +157,10 @@ export function initTriangle() {
 
   // Values written back by Solve are outputs until the user edits them.
   const solved = new Set<string>();
-  ids.forEach(id => g<HTMLInputElement>("tri-" + id).addEventListener("input", () => { solved.delete(id); }));
+  ids.forEach(id => g<HTMLInputElement>("tri-" + id).addEventListener("input", () => {
+    solved.delete(id);
+    delete g<HTMLInputElement>("tri-" + id).dataset?.solved;
+  }));
 
   const read = (id: string): number => {
     if (solved.has(id)) return NaN;
@@ -188,7 +193,9 @@ export function initTriangle() {
       // reflect solved values back into the inputs
       ids.forEach(k => {
         if (Number.isFinite(read(k))) return;
-        g<HTMLInputElement>("tri-" + k).value = fmt(s.tri[k]);
+        const el = g<HTMLInputElement>("tri-" + k);
+        el.value = fmt(s.tri[k]);
+        if (el.dataset) el.dataset.solved = "1";
         solved.add(k);
       });
       if (s.warn) { const w = document.createElement("p"); w.className = "warn"; w.textContent = s.warn; out.append(w); }
@@ -199,7 +206,10 @@ export function initTriangle() {
 
   solveBtn.addEventListener("click", solve);
   clearBtn?.addEventListener("click", () => {
-    ids.forEach(id => { g<HTMLInputElement>("tri-" + id).value = ""; });
+    ids.forEach(id => {
+      g<HTMLInputElement>("tri-" + id).value = "";
+      delete g<HTMLInputElement>("tri-" + id).dataset?.solved;
+    });
     solved.clear();
     out.textContent = "";
   });
@@ -210,6 +220,8 @@ export function initTriangle() {
   const trigMode = g<HTMLButtonElement>("trig-mode");
   if (trigIn && trigOut) {
     let deg = true;
+    try { deg = localStorage.getItem("vv_trig_mode") !== "rad"; } catch { /* storage is optional */ }
+    if (trigMode) trigMode.textContent = deg ? "DEG" : "RAD";
     const run = () => {
       trigOut.textContent = "";
       const raw = parseFloat(trigIn.value);
@@ -224,7 +236,7 @@ export function initTriangle() {
       trigOut.append(grid);
     };
     trigIn.addEventListener("input", run);
-    trigMode?.addEventListener("click", () => { deg = !deg; trigMode.textContent = deg ? "DEG" : "RAD"; run(); });
+    trigMode?.addEventListener("click", () => { deg = !deg; trigMode.textContent = deg ? "DEG" : "RAD"; writeKey("vv_trig_mode", deg ? "deg" : "rad"); run(); });
     run();
   }
 }
