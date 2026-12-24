@@ -2,6 +2,7 @@
 // derive from the vault's Knowledge/Shopfitting.md (14-step sequence) and real
 // project phasing; terminology is AU fitout (programme, PC, possession).
 import type { Dep, Calendar } from './cpm'
+import { stateHolidays, isAuState } from './holidays.ts'
 
 export type ProcCategory = 'off-shelf' | 'standard' | 'custom' | 'long-lead'
 
@@ -41,8 +42,58 @@ export function defaultCalendar(): Calendar {
   return { workDays: [false, true, true, true, true, true, true], holidays: [] }
 }
 
+const HOLIDAY_STATE_KEY = 'vv_holiday_state'
+
+export function setDaysOff(cal: Calendar, state: string, extra: string[]): void {
+  const preset = isAuState(state) ? stateHolidays(state).map(([date]) => date) : []
+  cal.holidayState = isAuState(state) ? state : undefined
+  cal.extraDaysOff = [...new Set(extra)].sort()
+  cal.holidays = [...new Set([...preset, ...cal.extraDaysOff])].sort()
+}
+
+/** One date or range per line or comma: 24/12/2026, 24/12/2026 - 8/01/2027. */
+export function parseDaysOff(text: string): { days: string[]; bad: string[] } {
+  const days: string[] = []
+  const bad: string[] = []
+  const read = (raw: string): Date | null => {
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(raw.trim())
+    if (!m) return null
+    const d = new Date(+m[3], +m[2] - 1, +m[1])
+    return d.getMonth() === +m[2] - 1 && d.getDate() === +m[1] ? d : null
+  }
+  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  for (const part of text.split(/[\n,;]/).map(s => s.trim()).filter(Boolean)) {
+    const [a, b, more] = part.split(/\s*(?:-|–|to)\s*/)
+    const from = read(a)
+    const to = b === undefined ? from : read(b)
+    if (!from || !to || more !== undefined || to < from || +to - +from > 366 * 864e5) { bad.push(part); continue }
+    for (const d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) days.push(iso(d))
+  }
+  return { days, bad }
+}
+
+export function formatDaysOff(days: string[]): string {
+  const au = (s: string) => s.split('-').reverse().join('/')
+  const next = (s: string) => { const [y, m, d] = s.split('-').map(Number); const n = new Date(y, m - 1, d + 1); return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}` }
+  const runs: [string, string][] = []
+  for (const day of [...days].sort()) {
+    const last = runs.at(-1)
+    if (last && next(last[1]) === day) last[1] = day
+    else runs.push([day, day])
+  }
+  return runs.map(([a, b]) => (a === b ? au(a) : `${au(a)} - ${au(b)}`)).join('\n')
+}
+
+export function rememberHolidayState(state: string): void {
+  try { localStorage.setItem(HOLIDAY_STATE_KEY, state) } catch { /* only a default for the next programme */ }
+}
+
 export function newProgramme(title: string, startDate: string): Programme {
-  return { id: pid(), title, startDate, calendar: defaultCalendar(), tasks: [], updated: Date.now() }
+  const calendar = defaultCalendar()
+  let state = ''
+  try { state = localStorage.getItem(HOLIDAY_STATE_KEY) ?? '' } catch { /* no saved choice */ }
+  if (state) setDaysOff(calendar, state, [])
+  return { id: pid(), title, startDate, calendar, tasks: [], updated: Date.now() }
 }
 
 // ---- predecessor text format: "3", "3FS+2", "5SS-1, 7FF" (1-based row numbers)

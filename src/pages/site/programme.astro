@@ -85,6 +85,11 @@ import "../../styles/site.css";
     .programme :global(.prog-spacer) { flex: 1; }
     .programme :global(.prog-stats) { display: flex; gap: 1.2rem; flex-wrap: wrap; font-size: 0.85rem; color: var(--muted); padding: 0.2rem 0 0.6rem; }
     .programme :global(.prog-stats strong) { color: var(--fg); }
+    .programme :global(.prog-daysoff) { flex-direction: column; gap: 0.7rem; padding: 0.8rem 0; max-width: 30rem; }
+    .programme :global(.prog-daysoff-field) { display: grid; gap: 0.3rem; }
+    .programme :global(.prog-daysoff select), .programme :global(.prog-daysoff textarea) { background: var(--bg); border: 1px solid var(--rule); border-radius: var(--radius-sm); color: var(--fg); font: inherit; font-size: 1rem; padding: 0.5rem 0.6rem; width: 100%; box-sizing: border-box; }
+    .programme :global(.prog-daysoff-note) { margin: 0; }
+    .programme :global(.prog-daysoff-actions) { display: flex; gap: 0.6rem; }
 
     .programme :global(.prog-split) { display: grid; grid-template-columns: minmax(340px, 46%) 1fr; gap: 0; border: 1px solid var(--rule); border-radius: var(--radius); overflow: hidden; align-items: stretch; }
     @media (max-width: 900px) { .programme :global(.prog-split) { grid-template-columns: 1fr; } }

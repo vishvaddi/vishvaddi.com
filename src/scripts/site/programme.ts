@@ -1,10 +1,12 @@
 // Programme — construction Gantt. G1: templates, task table with inline
 // editing, computed CPM dates, static SVG timeline (critical path coloured,
 // weekends shaded, milestones as diamonds). Interactions (drag/link) are G2.
+import { AU_STATES, HOLIDAY_YEARS } from './holidays'
 import { schedule, projectSpan, parseDate, fmtDate, isWorkDay, minusCalendarDays, CycleError, type ScheduledTask } from './cpm'
 import {
   type Programme, type Task, templates, scaleDurations,
   loadProgrammes, persistProgramme, removeProgramme,
+  setDaysOff, parseDaysOff, formatDaysOff, rememberHolidayState,
   pid, depsToText, textToDeps,
 } from './programme-model'
 import { createProgrammeTutorial } from './programme-tutorial'
@@ -299,6 +301,68 @@ export function initProgramme(el: HTMLElement): void {
     }
   }
 
+  function showDaysOff(anchor: HTMLElement) {
+    if (!prog) return
+    el.querySelector('#prog-daysoff')?.remove()
+    const cal = prog.calendar
+    const panel = document.createElement('div')
+    panel.id = 'prog-daysoff'
+    panel.className = 'prog-stats prog-daysoff'
+    const field = (label: string, control: HTMLElement) => {
+      const wrap = document.createElement('label')
+      wrap.className = 'prog-daysoff-field'
+      const text = document.createElement('span')
+      text.textContent = label
+      wrap.append(text, control)
+      return wrap
+    }
+    const state = document.createElement('select')
+    for (const s of ['', ...AU_STATES]) {
+      const o = document.createElement('option')
+      o.value = s
+      o.textContent = s || 'None'
+      state.appendChild(o)
+    }
+    state.value = cal.holidayState ?? ''
+    const extra = document.createElement('textarea')
+    extra.rows = 3
+    extra.placeholder = '24/12/2026 - 8/01/2027'
+    extra.value = formatDaysOff(cal.extraDaysOff ?? cal.holidays)
+    const note = document.createElement('p')
+    note.className = 'prog-daysoff-note'
+    note.setAttribute('role', 'status')
+    note.textContent = `Statewide public holidays to ${HOLIDAY_YEARS.at(-1)}; some 2028 dates and Victoria’s AFL eve are not official yet, so check before you commit to a date. Add local show days, RDOs and shutdowns above.`
+    const apply = document.createElement('button')
+    apply.className = 'prog-tb'
+    apply.textContent = 'Apply'
+    apply.addEventListener('click', () => {
+      if (!prog) return
+      const { days, bad } = parseDaysOff(extra.value)
+      if (bad.length) {
+        note.textContent = `Not a date or range: ${bad.join(', ')}. Use 24/12/2026 or 24/12/2026 - 8/01/2027.`
+        return
+      }
+      const finish = () => { const s = compute(); return s ? [...s.values()].reduce((m, t) => (t.efDate > m ? t.efDate : m), '') : '' }
+      const before = finish()
+      setDaysOff(prog.calendar, state.value, days)
+      if (state.value) rememberHolidayState(state.value)
+      const after = finish()
+      scheduleSave()
+      drawEditor()
+      toast(before === after ? `Days off updated. Finish stays ${fmtAU(after)}` : `Days off updated. Finish moves from ${fmtAU(before)} to ${fmtAU(after)}`)
+    })
+    const cancel = document.createElement('button')
+    cancel.className = 'prog-tb'
+    cancel.textContent = 'Cancel'
+    cancel.addEventListener('click', () => panel.remove())
+    const actions = document.createElement('div')
+    actions.className = 'prog-daysoff-actions'
+    actions.append(apply, cancel)
+    panel.append(field('Public holidays', state), field('Other days off (one date or range per line)', extra), note, actions)
+    anchor.insertAdjacentElement('afterend', panel)
+    state.focus()
+  }
+
   function lockBaseline() {
     if (!prog) return
     const sched = compute()
@@ -480,6 +544,7 @@ export function initProgramme(el: HTMLElement): void {
         scheduleSave()
         drawEditor()
       })
+      mk(prog!.calendar.holidayState ? `holidays: ${prog!.calendar.holidayState}` : prog!.calendar.holidays.length ? 'holidays: custom' : 'holidays: none', () => showDaysOff(bar))
       mk(showFloat ? 'float: on' : 'float: off', () => { showFloat = !showFloat; drawEditor() })
       mk(lookAhead ? `look-ahead: ${lookAhead}wk` : 'look-ahead: off', () => { lookAhead = lookAhead === 0 ? 3 : lookAhead === 3 ? 6 : 0; drawEditor() })
       mk(prog!.baseline ? `baseline ${fmtAU(prog!.baseline.lockedAt)}` : 'lock baseline', () => {

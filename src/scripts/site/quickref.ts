@@ -6,7 +6,7 @@ type Ref = { cat: string; name: string; val: string; note?: string };
 const REFS: Ref[] = [
   // Stairs
   { cat: "Stairs", name: "Riser height (R)", val: "115–190 mm", note: "Private stairs, NCC. Keep consistent within a flight." },
-  { cat: "Stairs", name: "Going / tread (G)", val: "240–355 mm", note: "Min 250 mm is comfortable for most." },
+  { cat: "Stairs", name: "Going / tread (G)", val: "240–355 mm", note: "Private stairs, NCC. Public stairs (Class 2–9): 250 mm minimum." },
   { cat: "Stairs", name: "Slope relationship", val: "2R + G = 550–700 mm", note: "Comfort/safety check for the riser–going pair." },
   { cat: "Stairs", name: "Max risers per flight", val: "18", note: "Then a landing." },
   { cat: "Stairs", name: "Min tread/landing slip", val: "P3 / R10", note: "Indicative external slip rating; check exposure." },
@@ -17,7 +17,7 @@ const REFS: Ref[] = [
   { cat: "Barriers & balustrades", name: "Max opening / gap", val: "125 mm", note: "Sphere must not pass; no climbable elements 150–760 mm where drop > 4 m." },
   // Access & ramps
   { cat: "Access & ramps", name: "Accessible ramp grade", val: "1:14 max", note: "With landings; AS1428." },
-  { cat: "Access & ramps", name: "Step ramp", val: "1:8 max", note: "Rise ≤ 190 mm." },
+  { cat: "Access & ramps", name: "Step ramp", val: "1:10 max", note: "Rise ≤ 190 mm, length ≤ 1900 mm; AS1428.1." },
   { cat: "Access & ramps", name: "Driveway grade (residential)", val: "1:4 max", note: "Transitions needed; check council." },
   // Ceiling heights
   { cat: "Ceiling heights", name: "Habitable rooms", val: "2.4 m", note: "NCC minimum." },

@@ -17,6 +17,8 @@ export interface CpmTask {
 export interface Calendar {
   workDays: boolean[]                                                  // index 0 = Sunday … 6 = Saturday
   holidays: string[]                                                   // YYYY-MM-DD
+  holidayState?: string                                                // preset the public holidays came from
+  extraDaysOff?: string[]                                              // RDOs, shutdowns: kept when the preset changes
 }
 
 export interface ScheduledTask {
@@ -28,8 +30,10 @@ export interface ScheduledTask {
 }
 
 export class CycleError extends Error {
-  constructor(public ids: string[]) {
+  ids: string[]
+  constructor(ids: string[]) {
     super(`Dependency cycle involving: ${ids.join(' → ')}`)
+    this.ids = ids
   }
 }
 
