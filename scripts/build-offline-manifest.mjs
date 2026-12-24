@@ -30,7 +30,7 @@ function references(path, source) {
     if (ASSET.test(clean)) found.push(posix.resolve(posix.dirname(path.endsWith('/') ? `${path}index.html` : path), clean))
   }
   if (path.endsWith('/')) {
-    for (const match of source.matchAll(/\b(?:src|href)="([^"]+)"/g)) add(match[1])
+    for (const match of source.matchAll(/\b(?:src|href|poster)="([^"]+)"/g)) add(match[1])
   } else if (path.endsWith('.css')) {
     for (const match of source.matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/g)) add(match[1])
   } else {

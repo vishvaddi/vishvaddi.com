@@ -26,7 +26,7 @@ try {
       viewportWidth: innerWidth,
       documentWidth: document.documentElement.scrollWidth,
       chartVisible: getComputedStyle(document.querySelector('.prog-gantt-wrap')).display !== 'none',
-      tableHidden: getComputedStyle(document.querySelector('.prog-table-wrap')).display === 'none',
+      tableHidden: document.querySelector('.prog-table-wrap').getClientRects().length === 0,
     }
   })
   check('landscape: editor uses at least 90% of viewport', geometry.rootWidth >= geometry.viewportWidth * 0.9, `${geometry.rootWidth}/${geometry.viewportWidth}`)

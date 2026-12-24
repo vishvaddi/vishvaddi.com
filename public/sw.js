@@ -8,7 +8,7 @@ const MANIFEST = /*OFFLINE_MANIFEST*/ { version: "dev", pages: {}, assets: {} };
 const OFFLINE_CACHE = "offline-v3";
 const TOOLS_CACHE = "vv-tools-v1";
 const OFFLINE_URL = "/offline/";
-const PAGE_WAIT_MS = 6000;
+const PAGE_WAIT_MS = 5000;
 const ASSET_WAIT_MS = 4000;
 
 const ALL = { ...MANIFEST.pages, ...MANIFEST.assets };
@@ -36,6 +36,7 @@ self.addEventListener("activate", (event) => {
 });
 
 let saving = null;
+let slowUntil = 0;
 
 async function saveTools() {
   const paths = Object.keys(ALL);
@@ -92,6 +93,7 @@ async function respondWithPage(request, url) {
   try {
     return await (saved ? networkWithin(request, PAGE_WAIT_MS) : fetch(request));
   } catch {
+    if (saved) slowUntil = Date.now() + 30000;
     return saved || (await caches.match(OFFLINE_URL, { cacheName: OFFLINE_CACHE })) || Response.error();
   }
 }
@@ -100,7 +102,7 @@ async function respondWithAsset(request, path) {
   const saved = await savedCopy(path);
   if (!saved) return fetch(request);
   // Names under /_astro/ include a content hash, so a saved copy is never out of date.
-  if (path.startsWith("/_astro/")) return saved;
+  if (path.startsWith("/_astro/") || Date.now() < slowUntil) return saved;
   return networkWithin(request, ASSET_WAIT_MS).catch(() => saved);
 }
 
